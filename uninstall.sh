@@ -24,7 +24,7 @@ for a in $(getent group nas-chiase | cut -d: -f4 | tr , ' '); do      # chi xoa 
 getent group nas-chiase >/dev/null && groupdel nas-chiase
 if grep -q 'include = /etc/samba/nas-them.conf' /etc/samba/smb.conf 2>/dev/null; then
   if grep -q '^# Do bo cai NAS nhe tao' /etc/samba/smb.conf && [ -e $E/goc/smb.conf ]; then cp -a /etc/samba/smb.conf /etc/samba/smb.conf.nas-nhe; cp -a $E/goc/smb.conf /etc/samba/smb.conf; echo "  Trả lại smb.conf gốc, bản đang dùng lưu ở smb.conf.nas-nhe"
-  else sed -i '/^# NAS nhe: thu muc do trang Quan ly NAS chia se$/d;\#^include = /etc/samba/nas-them.conf$#d' /etc/samba/smb.conf; fi
+  else sed -i -e '/^$/{' -e '$!N' -e '/^\n# NAS nhe: thu muc do trang Quan ly NAS chia se$/d' -e 'P;D' -e '}' /etc/samba/smb.conf; sed -i '/^# NAS nhe: thu muc do trang Quan ly NAS chia se$/d;\#^include = /etc/samba/nas-them.conf$#d' /etc/samba/smb.conf; fi
 fi
 rm -f /etc/samba/nas-them.conf; systemctl is-active -q smbd && smbcontrol all reload-config 2>/dev/null
 
