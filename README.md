@@ -37,7 +37,24 @@ Cài không cần hỏi:
 sudo ./install.sh --yes --data /srv/nas
 ```
 
-@@BANG@@
+Bộ thử tự động cài thật, dùng thử từng chức năng, cài lại, gỡ bỏ rồi so lại dữ liệu trên mỗi dòng sau:
+
+| Hệ điều hành | Đã thử | Khác biệt |
+|---|---|---|
+| Debian 12, 13 | Có | |
+| Ubuntu 22.04, 24.04, 26.04 | Có, cả ARM | |
+| Fedora 44, 45 | Có, SELinux bật | Dùng firewalld đang có |
+| AlmaLinux 10, Rocky Linux 10 | Có, SELinux bật | Bật thêm kho EPEL |
+| AlmaLinux 9 | Có, SELinux bật | Không có đồng bộ thiết bị, vì EPEL 9 không có Syncthing |
+| openSUSE Leap 16, Tumbleweed | Có, SELinux bật | Tumbleweed không tự cài bản vá |
+| Arch Linux | Có | FTP và SFTP cần gói `proftpd` từ AUR. Không tự cài bản vá |
+| Raspberry Pi OS, Armbian, DietPi, Linux Mint, Manjaro, EndeavourOS, RHEL, CentOS Stream | Chưa, cùng họ với các dòng trên | |
+
+**Không cài được**, bộ cài sẽ dừng và không đổi gì:
+
+- Alpine, Void, Gentoo, NixOS: không có systemd hoặc cách cài gói khác hẳn.
+- Bản có hệ thống chỉ đọc: Fedora Silverblue, CoreOS, openSUSE MicroOS, SteamOS.
+- OpenMediaVault: hai bộ quản lý ghi đè cấu hình của nhau.
 
 ## Có gì bên trong
 

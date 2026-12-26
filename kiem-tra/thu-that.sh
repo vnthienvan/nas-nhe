@@ -84,7 +84,7 @@ if [ -e $U/nas-dammay@.service ]; then say "Dam may (rclone) voi mot kho gia lap
 import sys; sys.path.insert(0,"/usr/local/lib/nas"); import nas_dongbo as d
 m=d.meta(); assert not m["jobs"], "da co viec that"; c=d.conf(); c["rTHU1"]={"type":"alias","remote":"/var/lib/nas-dammay/thu"}; d.save_conf(c); m["remotes"]["THU1"]={"type":"b2","name":"Thử","read":True}; d.save_meta(m)
 Y
-  K=/var/lib/nas-dammay/thu; install -d -o "$OWNER" -g "$NHOM" -m 700 $K; echo a > "$XB/a.txt"; chown "$OWNER" "$XB/a.txt"; A=""; V=""
+  K=/var/lib/nas-dammay/thu; install -d -o "$OWNER" -g "$NHOM" -m 700 $K; echo a > "$XB/a.txt"; cp "$W/f" "$XB/lớn.bin"; chown "$OWNER" "$XB/a.txt" "$XB/lớn.bin"; A=""; V=""
   [ -z "$LOCK" ] || { $H viec-them THU1 in "$LOCK" x '*' 02:00 0 >/dev/null 2>&1 && hong "phai chan ghi vao $LOCK" || dat "dam may khong ghi duoc vao anh Immich"; }
   hh viec-them THU1 out .thu-dong-bo Kho '*' 02:00 0 && A=$(j "d['ok']" < "$W/ra"); kt "hen gio 02:00" "$(systemctl show -p NextElapseUSecRealtime --value "nas-dammay-$A.timer" | grep -c ' 02:00')" 1; hh viec-chay "$A"; cho 40 sh -c "$H may | grep -q '\"state\": \"done\"'"
   kt "chep len giong het" "$(md5sum < "$K/Kho/lớn.bin" 2>&1)" "$(md5sum < "$W/f")"

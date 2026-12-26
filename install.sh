@@ -165,7 +165,8 @@ Y
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout $E/.k -out $E/.c -days 3650 -subj "/CN=NAS" -addext "subjectAltName=IP:$IP,DNS:$(uname -n),DNS:$(uname -n).local" 2>/dev/null || die "không tạo được chứng chỉ"
     (umask 077; cat $E/.k $E/.c > $E/web.pem); rm -f $E/.k $E/.c; install -m 600 $E/web.pem $E/ftp.pem
   fi
-  [ -s $E/sftp.key ] || ssh-keygen -q -t ed25519 -N "" -C nas-sftp -f $E/sftp.key; [ -e $E/web.htpasswd ] || : > $E/web.htpasswd
+  # ECDSA dang PEM: ProFTPD cua moi dong Linux deu doc duoc, ed25519 thi khong
+  [ -s $E/sftp.key ] || ssh-keygen -q -t ecdsa -b 256 -m PEM -N "" -C nas-sftp -f $E/sftp.key; [ -e $E/web.htpasswd ] || : > $E/web.htpasswd
   chown root:"$NH" $E/web.pem $E/web.htpasswd; chmod 640 $E/web.pem $E/web.htpasswd
   install -d -o "$OWNER" -g "$NH" -m 750 /var/lib/nas-web; install -d -o root -g "$NH" -m 750 /var/lib/nas-www; install -d -m 755 /var/lib/nas-www/t /var/lib/nas-www/n; install -m 644 "$S"/may-chu/{nhan.html,nhan.js,nas.css} /var/lib/nas-www/
   st=""; [ "$SYNC" = 0 ] || { k=$(syncthing serve --help 2>&1); for x in --no-browser --no-restart; do grep -q -- "${x#--}" <<< "$k" && st="$st $x"; done; grep -q -- logflags <<< "$k" && st="$st --logflags=0"; }
