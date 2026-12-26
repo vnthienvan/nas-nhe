@@ -31,8 +31,8 @@ sudo ./install.sh --yes --data /srv/nas
 
 | Hệ điều hành | Trạng thái |
 |---|---|
-| Debian 12, 13 | Có bài thử tự động |
-| Ubuntu 22.04, 24.04, 26.04 | Có bài thử tự động |
+| Debian 12, 13 | Đã thử cài tự động |
+| Ubuntu 22.04, 24.04, 26.04 | Đã thử cài tự động |
 | Raspberry Pi OS, Armbian, DietPi, Linux Mint | Cùng họ Debian, chưa có bài thử tự động |
 | OpenMediaVault | Không cài được, vì hai bộ quản lý ghi đè cấu hình của nhau |
 | Fedora, Arch, openSUSE, Alpine | Chưa hỗ trợ, bộ cài sẽ dừng và không đổi gì |

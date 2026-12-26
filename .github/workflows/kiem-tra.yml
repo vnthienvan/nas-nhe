@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: shellcheck -S error install.sh uninstall.sh kiem-tra/*.sh
       - run: for f in giao-dien/*.js may-chu/*.js; do node --check "$f"; done
       - run: python3 kiem-tra/thu-helper.py
@@ -26,7 +26,7 @@ jobs:
     runs-on: ${{ matrix.may }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo bash kiem-tra/ci.sh 2>&1 | tee kq.txt
         shell: bash
       - if: always()
@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: |
           printf 'FROM %s\nRUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends systemd systemd-sysv dbus iproute2 openssh-server kmod ca-certificates procps\nCMD ["/sbin/init"]\n' "${{ matrix.ban }}" | docker build -q -t may -
           sudo modprobe nfsd || true
