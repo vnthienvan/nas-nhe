@@ -639,7 +639,7 @@ def c_acct_add(user):
             with contextlib.suppress(KeyError):
                 __import__("pwd").getpwnam(user)
                 raise Fail("Tên này đã có người dùng")
-            sh(["useradd", "-M", "-N", "-g", "nogroup", "-G", GROUP, "-d", "/nonexistent", "-s", "/usr/sbin/nologin", user])
+            sh(["useradd", "-M", "-N", "-g", CFG.get("nhom0", "nogroup"), "-G", GROUP, "-d", "/nonexistent", "-s", "/usr/sbin/nologin", user])
         try:
             set_password(user, p)
         except BaseException:
@@ -804,10 +804,7 @@ $HTTP["url"] =~ "^/dav/" {
 
 
 FTP = """# Do trang Quan ly NAS tao. Dung sua tay.
-ModulePath %(mod)s
-%(roi)sLoadModule mod_tls.c
-LoadModule mod_sftp.c
-ServerName "NAS"
+%(roi)sServerName "NAS"
 ServerIdent on "NAS"
 ServerType standalone
 Port 0
@@ -873,12 +870,30 @@ FTP_SSH = """<VirtualHost %(bind)s>
 """
 
 
+def ftp_ready():
+    return bool(TEST) or os.path.exists("/usr/sbin/proftpd") or os.path.exists("/usr/bin/proftpd")
+
+
+def ftp_mod():
+    """Moi dong Linux de module cua ProFTPD mot noi; "" neu tat ca nam san ben trong (ban tu dung, AUR)."""
+    ls = (CFG.get("proftpd"), "/usr/lib/proftpd", "/usr/lib64/proftpd", "/usr/libexec/proftpd")
+    return next((d for d in ls if d and os.path.exists(d + "/mod_sftp.so")), "")
+
+
+def ftp_user():
+    try:
+        return __import__("pwd").getpwnam("proftpd").pw_name
+    except KeyError:
+        return "nobody"
+
+
 def ftp_conf(f, **kw):
-    v = {"mod": CFG.get("proftpd", "/usr/lib/proftpd"), "user": "proftpd", "group": "nogroup", "run": "/run/nas-ftp", "etc": ETC, "rootlogin": "off", "bind": "0.0.0.0",
+    v = {"mod": ftp_mod(), "user": ftp_user(), "group": CFG.get("nhom0", "nogroup"), "run": "/run/nas-ftp", "etc": ETC, "rootlogin": "off", "bind": "0.0.0.0",
          "p21": 21, "p22": SFTP_PORT, "pas0": PASV[0], "pas1": PASV[-1], "req": "off" if f["ftp"] else "on", **kw}
     v["tls"] = FTP_TLS % v if f["ftps"] else ""
-    # Debian 13 tach may phan nay ra ngoai, cac ban truoc co san ben trong
-    v["roi"] = "".join(f"LoadModule {m}.c\n" for m in ("mod_ls", "mod_xfer", "mod_delay") if os.path.exists(f"{v['mod']}/{m}.so"))
+    # Phan nao nam rieng thi nap, phan nao co san ben trong thi bo qua; moi ban dong goi mot kieu
+    v["roi"] = f"ModulePath {v['mod']}\n" if v["mod"] else ""
+    v["roi"] += "".join(f"LoadModule {m}.c\n" for m in ("mod_ls", "mod_xfer", "mod_delay", "mod_auth_file", "mod_tls", "mod_sftp") if v["mod"] and os.path.exists(f"{v['mod']}/{m}.so"))
     return FTP % v + (FTP_21 % v if f["ftps"] or f["ftp"] else "") + (FTP_SSH % v if f["sftp"] else "")
 
 
@@ -927,6 +942,30 @@ def apply_fw(st):
     write(FW, f"add element inet nas_fw tcp_them {{ {', '.join(map(str, p))} }}\n" if p else "# khong mo them cong nao\n")
     if sh(["systemctl", "is-active", "nas-firewall.service"], check=False).strip() == "active":      # dang tat thi luc bat lai se tu doc file nay
         sh(["systemctl", "reload", "nas-firewall.service"])
+    if CFG.get("firewall") == "firewalld" and not TEST:
+        apply_firewalld(p)
+
+
+def apply_firewalld(p):
+    """May dung firewalld: chi them bot dung cac luat cua NAS, ghi so de go sach. Moi dong: vung, tab, luat."""
+    if sh(["firewall-cmd", "--state"], check=False).strip() != "running":
+        return                                                       # dang tat; lan doi sau se bu lai vi so chua ghi
+    f, zone = ETC + "/firewalld.txt", CFG.get("vung") or sh(["firewall-cmd", "--get-default-zone"]).strip()
+    ports = ["445", "9090", *(str(x) for x in p if x not in PASV), *([f"{PASV[0]}-{PASV[-1]}"] if PASV[0] in p else [])]
+    new = [f'{zone}\trule family="ipv4" source address="{n}" port port="{x}" protocol="tcp" accept' for n in LAN for x in ports]
+    old = [x for x in read(f).splitlines() if x]
+    for verb, ls in (("add", [x for x in new if x not in old]), ("remove", [x for x in old if x not in new])):
+        for x in ls:
+            z, r = x.split("\t", 1)
+            for perm in ([], ["--permanent"]):
+                sh(["firewall-cmd", *perm, "--zone=" + z, f"--{verb}-rich-rule={r}"], check=verb == "add")
+    write(f, "".join(x + "\n" for x in new))
+
+
+def c_fw_apply():
+    with locked():
+        apply_fw(load())
+    out({"ok": True})
 
 
 def nfs_ready():
@@ -1051,6 +1090,8 @@ def c_dav(on):
 def c_proto(name, on):
     if name not in PROTO:
         raise Fail("Không có cách chia sẻ này")
+    if on == "1" and not ftp_ready():
+        raise Fail("Máy này chưa có ProFTPD. " + ("Cài gói proftpd từ AUR rồi thử lại." if CFG.get("pm") == "pacman" else "Cài gói proftpd rồi thử lại."))
     with locked():
         st = old = load()
         st = {**old, "ftp": {**old["ftp"], name: on == "1"}}
@@ -1133,7 +1174,7 @@ def c_state():
         with contextlib.suppress(Fail):
             fp = sh(["openssl", "x509", "-in", ETC + "/web.pem", "-noout", "-fingerprint", "-sha256"]).strip().split("=")[-1]
             key = sh(["ssh-keygen", "-lf", ETC + "/sftp.key.pub"]).split()[1]
-    out({"smb": st["smb"], "dav": st["dav"], "ftp": st["ftp"], "nfs": {**st["nfs"], "ready": nfs_ready()}, "sftp_port": SFTP_PORT, "sftp_key": key, "davdir": DAV_DIR, "links": sorted(links, key=lambda x: -x["t"]), "accounts": accounts(), "port": PORT, "fp": fp,
+    out({"smb": st["smb"], "dav": st["dav"], "ftp": st["ftp"], "ftp_ready": ftp_ready(), "nfs": {**st["nfs"], "ready": nfs_ready()}, "sftp_port": SFTP_PORT, "sftp_key": key, "davdir": DAV_DIR, "links": sorted(links, key=lambda x: -x["t"]), "accounts": accounts(), "port": PORT, "fp": fp,
          "web": bool(TEST and (st["dav"] or links)) or sh(["systemctl", "is-active", "nas-web.service"], check=False).strip() == "active"})
 
 
@@ -1508,7 +1549,7 @@ def c_job_run(way, i, dst, *srcs):
 
 
 CMDS = {n[2:].replace("_", "-"): f for n, f in list(globals().items()) if n.startswith("c_")}
-NO_SSD = {"state", "qr", "acct-add", "acct-pass", "acct-del", "smb-del", "link-del", "link-clean", "usb", "usb-ls", "usb-eject", "job", "job-stop", "job-clear"}
+NO_SSD = {"state", "qr", "acct-add", "acct-pass", "acct-del", "smb-del", "link-del", "link-clean", "fw-apply", "usb", "usb-ls", "usb-eject", "job", "job-stop", "job-clear"}
 
 
 def main(a):

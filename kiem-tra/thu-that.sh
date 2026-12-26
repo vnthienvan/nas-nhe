@@ -13,7 +13,7 @@ say(){ echo; echo "== $*"; }; dat(){ echo "  DAT   $1"; }; hong(){ echo "  HONG 
 kt(){ if [ "$2" = "$3" ]; then dat "$1"; else hong "$1 (duoc: ${2:0:200})"; fi; }
 cho(){ local n=$1; shift; for _ in $(seq $((n*2))); do "$@" >/dev/null 2>&1 && return 0; sleep .5; done; return 1; }
 ram(){ systemctl is-active -q "$1" || { echo "  RAM $1: khong chay"; return 0; }; echo "  RAM $1: $(awk '/^(anon|shmem) /{s+=$2}END{print int(s/1048576)}' "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1")/memory.stat" 2>/dev/null) MB"; }
-cong(){ if [ "$FWM" = nas ]; then nft list set inet nas_fw tcp_them | grep -cw "$1"; else echo "${2:-0}"; fi; }
+cong(){ if [ "$FWM" = firewalld ]; then a=$(firewall-cmd --zone="$(lay vung)" --list-rich-rules | grep -c "port=\"$1\""); b=$(firewall-cmd --permanent --zone="$(lay vung)" --list-rich-rules | grep -c "port=\"$1\""); [ "$a" = "$b" ] && echo "$a" || echo "lech $a $b"; elif [ "$FWM" = nas ]; then nft list set inet nas_fw tcp_them | grep -cw "$1"; else echo "${2:-0}"; fi; }
 T="$DATA/Chia-se/.thu-cai"; W=$(mktemp -d /run/thu.XXXX); VB=/var/lib/nas-thu-b; PB=""; F=""; A=""; V=""; K=""; K2=""; XB="$DATA/.thu-dong-bo"; VE="$DATA/.thu-ve"
 don(){ trap - EXIT; umount -f /run/thu-nfs /run/thu-smb 2>/dev/null; rmdir /run/thu-nfs /run/thu-smb 2>/dev/null; [ -z "$PB" ] || kill "$PB" 2>/dev/null; pkill -f -- "--home=$VB/h" 2>/dev/null; $H acct-del $TK >/dev/null 2>&1; rm -rf "$VB" "$T" "$XB" "$VE" "$W"; }
 trap don EXIT
@@ -45,6 +45,7 @@ kt "ngoai link thi chan" "$($C -o /dev/null -w '%{http_code}' $D/t/aaaaaaaaaaaaa
 hh link-del "$K"; hh link-del "$K2"; hh dav 0; kt "tat het thi web dung" "$(systemctl is-active nas-web) $(cong 8443)" "inactive 0"
 
 say "FTPS, SFTP"
+if command -v proftpd >/dev/null; then
 hh proto ftps 1; hh proto sftp 1; cho 10 $C -u "$X" sftp://127.0.0.1:2222/
 kt "FTPS doc" "$($C --ssl-reqd -u "$X" ftp://127.0.0.1/.thu-cai/a.txt)" "xin chào"; $C --ssl-reqd -u "$X" -T "$W/f" ftp://127.0.0.1/.thu-cai/ftp.bin; kt "FTPS ghi" "$(md5sum < "$T/ftp.bin" 2>&1)" "$(md5sum < "$W/f")"
 $C -u "$X" ftp://127.0.0.1/ >/dev/null; kt "FTPS tu choi khi khong ma hoa" $? 67
@@ -52,6 +53,7 @@ if curl -V | grep -qw sftp; then kt "SFTP doc" "$($C -u "$X" sftp://127.0.0.1:22
   kt "file gui len thuoc $OWNER" "$(stat -c %U "$T/sftp.bin" 2>&1)" "$OWNER"; $C -u "$X" -Q "symlink /etc/passwd /.thu-cai/tro" sftp://127.0.0.1:2222/ >/dev/null 2>&1; [ -L "$T/tro" ] && hong "SFTP tao duoc lien ket tat" || dat "SFTP khong tao duoc lien ket tat"
   kt "SFTP khong ra khoi Chia-se" "$($C -u "$X" --path-as-is sftp://127.0.0.1:2222/../../etc/passwd | wc -c)" 0; $C -u "root:sai-$M" sftp://127.0.0.1:2222/ >/dev/null; kt "SFTP khong nhan tai khoan he thong" $? 67; else echo "  BO QUA thu SFTP: curl cua may khong co SFTP"; fi
 ram nas-ftp; hh proto ftps 0; hh proto sftp 0; kt "tat het thi FTP dung" "$(systemctl is-active nas-ftp) $(cong 2222)" "inactive 0"
+else echo "  BO QUA: may khong co ProFTPD"; $H proto sftp 1 >/dev/null 2>"$W/loi"; kt "bao ro la thieu ProFTPD" "$(grep -c "chưa có ProFTPD" "$W/loi")" 1; fi
 
 if [ -e /etc/nas/nfs-duoc ]; then say "NFS"
   printf '/run/nas-nfs 127.0.0.1(rw,sync,all_squash,anonuid=%s,anongid=%s,no_subtree_check,fsid=0,sec=sys)\n' "$(id -u "$OWNER")" "$(id -g "$OWNER")" > /etc/nas/nas.exports; systemctl start nas-nfs-lop nfs-server 2>"$W/nfs"; exportfs -ra 2>>"$W/nfs"

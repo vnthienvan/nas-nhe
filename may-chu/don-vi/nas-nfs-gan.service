@@ -1,0 +1,12 @@
+[Unit]
+Description=Thu muc Chia-se cho NFS (may khong co bindfs, o ext4, xfs, btrfs)
+RequiresMountsFor=@DATA@
+Before=nfs-server.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/bin/mkdir -p /run/nas-nfs
+ExecStart=/bin/mount --bind -o nosuid,nodev @DATA@/Chia-se /run/nas-nfs
+ExecStop=/bin/umount /run/nas-nfs
+[Install]
+WantedBy=multi-user.target

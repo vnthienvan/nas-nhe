@@ -143,8 +143,8 @@ function sample(c) {
 }
 
 /* ---------- So lieu cham: 15 giay mot lan ---------- */
-const DISK = CFG.mountUnit;
-const UNITS = ["smbd.service", "ssh.service", "ssh.socket", "cockpit.socket", "nas-firewall.service", "nas-web.service", "nas-ftp.service", "nas-dongbo.service", ...(DISK ? [DISK] : [])];
+const DISK = CFG.mountUnit, SMBU = (CFG.smb || "smbd") + ".service", SSHU = (CFG.ssh || "ssh") + ".service", FWD = CFG.firewall === "firewalld";      // moi dong Linux dat ten dich vu mot kieu
+const UNITS = [SMBU, SSHU, SSHU.replace("service", "socket"), "firewalld.service", "nas-tu-va.timer", "cockpit.socket", "nas-firewall.service", "nas-web.service", "nas-ftp.service", "nas-dongbo.service", ...(DISK ? [DISK] : [])];
 // RAM that su cua tung dich vu: khong tinh bo nho dem file, vi may tu lay lai duoc khi can
 const MEM = "cd /sys/fs/cgroup/system.slice || exit 0; for u; do [ -r \"$u/memory.stat\" ] && awk -v u=\"$u\" '/^(anon|shmem) /{s+=$2}END{print u, s+0}' \"$u/memory.stat\"; done; true";
 async function loadUnits() {
@@ -154,7 +154,7 @@ async function loadUnits() {
     const o = {}; b.split("\n").forEach(l => { const i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1); });
     if (o.Id) st.units[o.Id] = o;
   });
-  const a = st.units["ssh.service"], b = st.units["ssh.socket"]; if (a && b && a.ActiveState !== "active" && b.ActiveState === "active") st.units["ssh.service"] = b;     // Ubuntu mo SSH qua socket
+  const a = st.units[SSHU], b = st.units[SSHU.replace("service", "socket")]; if (a && b && a.ActiveState !== "active" && b.ActiveState === "active") st.units[SSHU] = b;     // Ubuntu mo SSH qua socket
 }
 function httpGet(path) {
   const c = cockpit.http({ address: CFG.immich.host, port: CFG.immich.port });
@@ -211,14 +211,17 @@ async function loadShare() {
   } catch (e) { st.share = undefined; }
 }
 async function loadSecurity() {
-  try {
+  if (PM !== "apt") {
+    const o = await run(["sh", "-c", "systemctl is-active nas-tu-va.timer dnf-automatic.timer dnf-automatic-install.timer dnf5-automatic.timer; true"], { err: "ignore" }).catch(() => ""), on = /^active$/m.test(o);
+    st.auto = { on, none: !on && CFG.va === "khong-co" };
+  } else try {
     const out = await run(["apt-config", "dump"]);
     const v = k => (out.match(new RegExp(`^APT::Periodic::${k} "(.*)";`, "m")) || [])[1];
     const on = x => x !== undefined && x !== "" && x !== "0";
     st.auto = { on: v("Enable") !== "0" && on(v("Update-Package-Lists")) && on(v("Unattended-Upgrade")) };
   } catch (e) { st.auto = undefined; }
   try {
-    const out = st.admin ? await root(["sh", "-c", "mkdir -p /run/sshd; /usr/sbin/sshd -T"]) : await run(["sh", "-c", "cat /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config"]);
+    const out = st.admin ? await root(["sh", "-c", "mkdir -p /run/sshd; /usr/sbin/sshd -T"]) : await run(["sh", "-c", "cat /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config 2>/dev/null; true"]);
     const m = out.match(/^\s*PasswordAuthentication\s+(\S+)/im);
     st.ssh = { password: !m || m[1].toLowerCase() !== "no" };
   } catch (e) { st.ssh = undefined; }
@@ -227,8 +230,21 @@ async function loadSecurity() {
     st.authFail = (out.match(/authentication failure;|Failed (password|publickey)|Invalid user|authenticating user .*\[preauth\]/g) || []).length;
   } catch (e) { st.authFail = undefined; }
 }
+const PM = CFG.pm || "apt";
+const NEVRA = /^(.+)-[^-]+-[^-]+\.[a-z0-9_]+$/;
+// Moi trinh goi in danh sach mot kieu. sec: undefined la khong biet goi nao la ban va bao mat
+const UPD = {
+  dnf: async () => {
+    const all = await run(["sh", "-c", "dnf -q check-update; [ $? = 100 ] || [ $? = 0 ]"], { err: "ignore" }), adv = await run(["dnf", "-q", "updateinfo", "list", "--security"], { err: "ignore" }).catch(() => "");
+    const sec = new Set(adv.split(/\s+/).map(x => (x.match(NEVRA) || [])[1]).filter(Boolean));
+    return all.split(/^Obsoleting/m)[0].split("\n").map(l => l.match(/^(\S+)\.(\w+)\s+(\S+)\s+\S+\s*$/)).filter(Boolean).map(m => ({ name: m[1], sec: sec.has(m[1]), ver: m[3] }));
+  },
+  zypper: async () => (await run(["zypper", "-q", "--no-refresh", "list-updates"], { err: "ignore" })).split("\n").map(l => l.split("|").map(x => x.trim())).filter(c => c.length > 4 && c[0] === "v").map(c => ({ name: c[2], ver: c[4] })),
+  pacman: async () => (await run(["sh", "-c", "pacman -Qu; true"], { err: "ignore" })).split("\n").map(l => l.match(/^(\S+) \S+ -> (\S+)/)).filter(Boolean).map(m => ({ name: m[1], ver: m[2] }))
+};
 async function loadUpdates() {
   try {
+    if (UPD[PM]) { st.updates = await UPD[PM](); return; }
     const out = await run(["apt", "list", "--upgradable"], { err: "ignore" });
     st.updates = out.split("\n").map(l => l.match(/^([^/]+)\/(\S+) (\S+)/)).filter(Boolean).map(m => ({ name: m[1], sec: /-security/.test(m[2]), ver: m[3] }));
   } catch (e) { st.updates = undefined; }
@@ -246,7 +262,7 @@ async function rare() { await Promise.all([loadBackup(), loadSecurity()]); drawA
 /* ---------- Danh gia ---------- */
 const active = u => (st.units[u] || {}).ActiveState;
 function nodes() {
-  const im = st.immich, c = st.clients, ssdOn = DISK ? active(DISK) : "active", smb = active("smbd.service"), d = st.df.ssd, b = st.backup;
+  const im = st.immich, c = st.clients, ssdOn = DISK ? active(DISK) : "active", smb = active(SMBU), d = st.df.ssd, b = st.backup;
   const IM = CFG.immich, linked = c && IM ? c.filter(x => x.ip === IM.host && x.shares.includes(CFG.share)) : [];
   const pct = d ? d.used / d.size : 0, age = b && b.t ? (Date.now() - b.t) / 3.6e6 : null;
   return [
@@ -266,16 +282,16 @@ function nodes() {
 }
 const noFw = () => (st.units["nas-firewall.service"] || {}).LoadState === "not-found";
 function checks() {
-  const fw = noFw() ? "none" : active("nas-firewall.service"), sh = st.share, up = st.auto, f = st.authFail;
+  const fw = FWD ? active("firewalld.service") : noFw() ? "none" : active("nas-firewall.service"), sh = st.share, up = st.auto, f = st.authFail;
   return [
     { state: !fw ? "unknown" : fw === "none" ? (CFG.firewall === "khac" ? "unknown" : "warn") : fw === "active" ? "good" : "crit", title: "Tường lửa", short: fw === "none" ? "chưa có tường lửa của NAS" : "tường lửa đang tắt",
-      desc: fw === "none" ? (CFG.firewall === "khac" ? "Máy này dùng tường lửa riêng (ufw hoặc firewalld), trang này không quản lý. Khi bật cách chia sẻ mới, bạn tự mở cổng ở đó." : "Chưa cài. Chạy lại bộ cài với --firewall để chỉ mở các cổng cần dùng cho mạng nhà.") : fw === "active" ? `Đang bật. Chỉ mạng nhà vào được SSH (22), chia sẻ file (445), Cockpit (9090)${active("nas-web.service") === "active" ? ", web chia sẻ (8443)" : ""}${active("nas-ftp.service") === "active" ? ", FTP hoặc SFTP" : ""}.` : "Đang tắt. Mọi cổng của NAS đều mở với mạng nhà." },
+      desc: fw === "none" ? (CFG.firewall === "khac" ? "Máy này dùng tường lửa riêng (ufw hoặc firewalld), trang này không quản lý. Khi bật cách chia sẻ mới, bạn tự mở cổng ở đó." : "Chưa cài. Chạy lại bộ cài với --firewall để chỉ mở các cổng cần dùng cho mạng nhà.") : fw === "active" && FWD ? "Đang bật, dùng firewalld của máy. NAS tự mở và đóng cổng chia sẻ cho mạng nhà, các luật khác của bạn giữ nguyên." : fw === "active" ? `Đang bật. Chỉ mạng nhà vào được SSH (22), chia sẻ file (445), Cockpit (9090)${active("nas-web.service") === "active" ? ", web chia sẻ (8443)" : ""}${active("nas-ftp.service") === "active" ? ", FTP hoặc SFTP" : ""}.` : "Đang tắt. Mọi cổng của NAS đều mở với mạng nhà." },
     { state: !st.ssh ? "unknown" : st.ssh.password ? "warn" : "good", title: "Đăng nhập SSH", short: "SSH đang cho dùng mật khẩu",
       desc: !st.ssh ? "Chưa đọc được cấu hình SSH." : st.ssh.password ? "Đang cho đăng nhập bằng mật khẩu, dễ bị dò." : "Chỉ nhận key, đã tắt mật khẩu." },
     { state: !sh ? "unknown" : sh.guest.length ? "crit" : sh.open.length ? "warn" : "good", title: "Quyền vào share", short: "có share chưa giới hạn người dùng",
       desc: !sh ? "Chưa đọc được cấu hình Samba." : sh.guest.length ? `Khách không cần mật khẩu vẫn vào được: ${sh.guest.join(", ")}.` : sh.open.length ? `Mọi tài khoản Samba đều vào được: ${sh.open.join(", ")}.` : `Khách bị chặn. Chỉ tài khoản được phép mới vào được: ${sh.names.join(", ")}.` },
-    { state: !up ? "unknown" : up.on ? "good" : "warn", title: "Tự cài bản vá", short: "tự cài bản vá đang tắt",
-      desc: !up ? "Chưa đọc được cấu hình cập nhật." : up.on ? "Đang bật. NAS tự tải và cài bản vá mỗi ngày." : "Đang tắt trong cấu hình apt, nên bản vá bảo mật không tự được cài." },
+    { state: !up || up.none ? "unknown" : up.on ? "good" : "warn", title: "Tự cài bản vá", short: "tự cài bản vá đang tắt",
+      desc: !up ? "Chưa đọc được cấu hình cập nhật." : up.none ? "Dòng Linux này không có kênh bản vá riêng. Bạn tự cập nhật cả máy, nên làm mỗi tuần một lần." : up.on ? "Đang bật. NAS tự tải và cài bản vá mỗi ngày." : "Đang tắt, nên bản vá bảo mật không tự được cài." },
     { state: f == null ? "unknown" : f > 20 ? "warn" : "good", title: "Đăng nhập sai vào SSH và Cockpit trong 24 giờ", short: "có nhiều lần đăng nhập sai",
       desc: f == null ? "Chưa đọc được nhật ký đăng nhập." : f === 0 ? "Không có lần nào." : `${vn(f)} lần.${f > 20 ? " Nhiều bất thường, xem mục Nhật ký." : ""}` }
   ];
@@ -292,7 +308,7 @@ function issues() {
 /* ---------- Ve ---------- */
 let lastOverall = "";
 function drawOverall() {
-  if (CFG.immich && !st.immich || !st.units["smbd.service"]) return;
+  if (CFG.immich && !st.immich || !st.units[SMBU]) return;
   const l = issues(), state = l.some(x => x.state === "crit") ? "crit" : l.length ? "warn" : "good";
   const title = !l.length ? "NAS đang hoạt động tốt" : l.length === 1 ? "Có 1 mục cần xem" : `Có ${l.length} mục cần xem`;
   const txt = l.map(x => x.text).join("; ");
@@ -350,12 +366,12 @@ async function flip(x, on) {
   await loadUnits().catch(() => {}); delete turning[x.u]; drawServices(); slow();
 }
 const SERVICES = [
-  { u: "smbd.service", t: "Chia sẻ file (Samba)", d: CFG.immich && CFG.share ? "Immich đọc và ghi ảnh qua dịch vụ này." : "Cho Windows, macOS, iPad, Android và TV mở thư mục của NAS.", acts: ["restart"], warn: true },
+  { u: SMBU, t: "Chia sẻ file (Samba)", d: CFG.immich && CFG.share ? "Immich đọc và ghi ảnh qua dịch vụ này." : "Cho Windows, macOS, iPad, Android và TV mở thư mục của NAS.", acts: ["restart"], warn: true },
   { u: "nas-firewall.service", t: "Tường lửa", d: "Chỉ mở SSH, chia sẻ file và Cockpit cho mạng nhà.", acts: ["toggle"] },
   { u: "nas-web.service", t: "Web chia sẻ", d: "Phục vụ WebDAV và các link tải, nhận file.", optional: true, sw: webSwitch, go: "#/chia-se/webdav" },
   { u: "nas-ftp.service", t: "FTP và SFTP", d: "Cho phần mềm FTP, camera, máy quét. Công tắc này bật SFTP, là kiểu có mã hoá.", optional: true, sw: ftpSwitch, go: "#/chia-se/ftp" },
   { u: "nas-dongbo.service", t: "Đồng bộ thiết bị", d: "Giữ thư mục giống nhau giữa NAS và điện thoại, máy tính.", optional: true, sw: syncSwitch, go: "#/dong-bo/thiet-bi" },
-  { u: "ssh.service", t: "SSH", d: "Đăng nhập dòng lệnh bằng key. Luôn bật để còn đường vào NAS khi web hỏng." },
+  { u: SSHU, t: "SSH", d: "Đăng nhập dòng lệnh bằng key. Luôn bật để còn đường vào NAS khi web hỏng." },
   { u: "cockpit.socket", t: "Cockpit", d: "Trang quản trị bạn đang dùng. Tắt thì không mở lại được từ đây." }
 ];
 function drawServices() {
@@ -378,10 +394,10 @@ function drawUpdates() {
   if (u === undefined) return box.replaceChildren(h("p", { class: "muted" }, "Không đọc được danh sách gói."));
   $("upd-title").textContent = u.length ? `${vn(u.length)} gói chờ cập nhật` : "Gói chờ cập nhật";
   if (!u.length) return box.replaceChildren(h("p", { class: "muted" }, "Mọi gói đều mới nhất."));
-  const sec = u.filter(x => x.sec), list = l => h("ul", { class: "pkgs" }, l.map(x => h("li", {}, x.name, " ", h("span", { class: "muted" }, x.ver))));
-  box.replaceChildren(h("p", {}, `${vn(sec.length)} gói là bản vá bảo mật. Trước khi cập nhật toàn bộ, hãy sao lưu ảnh và dừng Immich, vì có thể phải khởi động lại NAS.`),
+  const known = PM === "apt" || PM === "dnf", sec = u.filter(x => x.sec), list = l => h("ul", { class: "pkgs" }, l.map(x => h("li", {}, x.name, " ", h("span", { class: "muted" }, x.ver))));
+  box.replaceChildren(h("p", {}, `${known ? vn(sec.length) + " gói là bản vá bảo mật. " : ""}Trước khi cập nhật toàn bộ, hãy sao lưu ảnh và dừng Immich, vì có thể phải khởi động lại NAS.`),
     sec.length ? h("details", {}, h("summary", {}, `Bản vá bảo mật (${sec.length})`), list(sec)) : "",
-    h("details", {}, h("summary", {}, `Gói khác (${u.length - sec.length})`), list(u.filter(x => !x.sec))));
+    h("details", {}, h("summary", {}, `${known ? "Gói khác" : "Danh sách"} (${u.length - sec.length})`), list(u.filter(x => !x.sec))));
 }
 function drawAll() { drawHome(); drawOverall(); drawPath(); drawStorage(); drawClients(); drawServices(); drawChecks(); drawUpdates(); }
 

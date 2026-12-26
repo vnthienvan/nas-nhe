@@ -34,7 +34,8 @@ const VIEW = {
   webdav: () => [h("p", { class: "lead" }, `Dùng cho ứng dụng không hỗ trợ SMB. Chỉ mở thư mục “${S.davdir}”, có mã hoá HTTPS và cần đăng nhập.`), S.dav ? needAcct() : null,
     h("ul", { class: "cells rows" }, cell("globe", "blue", "Bật WebDAV", S.dav ? `Đang mở cổng ${S.port} cho mạng nhà` : "Đang tắt", toggle("Bật WebDAV", S.dav, v => quick(["dav", v ? "1" : "0"], v ? "Đã bật WebDAV" : "Đã tắt WebDAV")))),
     ...(S.dav ? [h("h3", { class: "group" }, "Địa chỉ"), h("ul", { class: "cells rows" }, addr("Dán vào ứng dụng", webUrl("/dav/"))), certNote()] : [])],
-  ftp: () => { const F = S.ftp, on = F.ftps || F.sftp || F.ftp, row = (k, g, t, d) => cell(g, k === "ftp" ? "gray" : "cyan", t, d, toggle("Bật " + t, F[k], v => setProto(k, v, t)));
+  ftp: () => { if (S.ftp_ready === false) return [h("div", { class: "empty" }, glyph("swap"), h("p", {}, `Máy này chưa có ProFTPD nên chưa dùng được FTP và SFTP. Cài gói proftpd${CFG.pm === "pacman" ? " từ AUR" : ""} rồi mở lại trang này.`))];
+    const F = S.ftp, on = F.ftps || F.sftp || F.ftp, row = (k, g, t, d) => cell(g, k === "ftp" ? "gray" : "cyan", t, d, toggle("Bật " + t, F[k], v => setProto(k, v, t)));
     return [h("p", { class: "lead" }, `Dùng cho phần mềm như FileZilla, camera hay máy quét. Chỉ mở thư mục “${S.davdir}” và cần tài khoản chia sẻ. Cả ba dùng chung một dịch vụ nhẹ, tắt hết thì không tốn RAM.`), on ? needAcct() : null,
       h("ul", { class: "cells rows" }, row("sftp", "lock", "SFTP", "Có mã hoá, chạy qua một cổng duy nhất. Nên chọn cách này."), row("ftps", "lock", "FTPS", "FTP có mã hoá, cho phần mềm không hỗ trợ SFTP."), row("ftp", "swap", "FTP thường", "Không mã hoá. Chỉ bật cho thiết bị cũ không dùng được hai cách trên.")),
       on ? h("h3", { class: "group" }, "Địa chỉ") : null,
