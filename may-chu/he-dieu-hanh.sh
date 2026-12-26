@@ -50,7 +50,8 @@ goi_khac(){ # ban cua ham goi() cho cac may khong dung apt
   [ -z "$VAK" ] && VA=0
   cai_goi $P || { grep -iE "error|fail|nothing provides|conflict|not found|404" "$B/goi.log" | tail -12; tail -8 "$B/goi.log"
     [ $PM = pacman ] && die "chưa cài đủ gói. Trên Arch thường là do máy chưa cập nhật: chạy sudo pacman -Syu, khởi động lại rồi cài tiếp."; die "chưa cài đủ gói"; }
-  THEM=$(comm -13 <(echo "$truoc") <(moi_goi) | tr '\n' ' '); CHE=""
+  # Nhan Linux va khoa kho goi co the bi keo theo: khong ghi vao danh sach se go
+  THEM=$(comm -13 <(echo "$truoc") <(moi_goi) | grep -vE '^(kernel|linux|gpg-pubkey)' | tr '\n' ' '); CHE=""
   # NFS o day chi dung ban 4, khong can rpcbind mo cong 111
   case " $THEM " in *" rpcbind "*) CHE="rpcbind.socket rpcbind"; for x in $CHE; do systemctl mask --now $x >/dev/null 2>&1; done;; esac
   command -v proftpd >/dev/null || { [ $PM = pacman ] && bao "Kho chính của Arch không có ProFTPD, nên FTP và SFTP để trống. Muốn dùng thì cài gói proftpd từ AUR, trang quản lý tự nhận." || bao "Kho của máy không có ProFTPD nên chưa dùng được FTP và SFTP"; }
@@ -63,6 +64,7 @@ selinux_dat(){
   [ $SE = 1 ] || return 0
   local x=samba_export_all_rw
   restorecon -RF $L $E $TRANG $U /var/lib/nas-www /var/lib/nas-web /etc/samba 2>/dev/null; chcon -t bin_t $H $L/go-bo.sh 2>/dev/null
+  semodule -i "$S/may-chu/nas-nhe.cil" 2>$B/selinux.txt || die "SELinux không nhận chính sách của NAS: $(tail -1 $B/selinux.txt)"; touch $E/semodule
   if [ "$(getsebool $x 2>/dev/null)" = "$x --> off" ]; then setsebool -P $x on || die "SELinux không cho Samba mở thư mục dữ liệu"; echo $x >> $E/sebool.txt; bao "SELinux: cho Samba đọc ghi thư mục dữ liệu ($x)"; fi
 }
 

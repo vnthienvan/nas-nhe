@@ -32,6 +32,7 @@ if grep -q 'include = /etc/samba/nas-them.conf' /etc/samba/smb.conf 2>/dev/null;
 fi
 rm -f /etc/samba/nas-them.conf; [ ! -e $E/goc/chua-co-smb ] || ! grep -q '^# Do bo cai NAS nhe tao' /etc/samba/smb.conf 2>/dev/null || mv /etc/samba/smb.conf /etc/samba/smb.conf.nas-nhe
 if [ -e $E/goc/tat-smb ]; then systemctl disable --now "$SMBU" 2>/dev/null; else systemctl is-active -q "$SMBU" && smbcontrol all reload-config 2>/dev/null; fi
+[ ! -e $E/semodule ] || semodule -r nas-nhe 2>/dev/null
 for x in $(cat $E/sebool.txt 2>/dev/null); do setsebool -P "$x" off 2>/dev/null; done
 
 echo "== Trang quản lý và cấu hình"

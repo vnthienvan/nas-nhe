@@ -6,10 +6,18 @@ Không cần Docker. Mọi cách chia sẻ và đồng bộ **mặc định tắ
 
 ## Cài đặt
 
-Dùng được trên Debian 12 trở lên, Ubuntu 22.04 trở lên và các bản dựa trên chúng: Raspberry Pi OS, Armbian, DietPi, Linux Mint. Cần systemd và quyền sudo.
+Cần systemd, Python 3.9 trở lên và quyền sudo. Cài git theo dòng Linux của bạn:
+
+| Dòng Linux | Lệnh |
+|---|---|
+| Debian, Ubuntu, Raspberry Pi OS, Armbian, Mint | `sudo apt install -y git` |
+| Fedora, AlmaLinux, Rocky Linux, RHEL | `sudo dnf install -y git` |
+| openSUSE | `sudo zypper install -y git` |
+| Arch, Manjaro, EndeavourOS | `sudo pacman -Syu --needed git` rồi khởi động lại |
+
+Sau đó mọi máy đều giống nhau:
 
 ```bash
-sudo apt install -y git
 git clone https://github.com/vnthienvan/nas-nhe.git
 cd nas-nhe
 sudo ./install.sh
@@ -29,13 +37,7 @@ Cài không cần hỏi:
 sudo ./install.sh --yes --data /srv/nas
 ```
 
-| Hệ điều hành | Trạng thái |
-|---|---|
-| Debian 12, 13 | Đã thử cài tự động |
-| Ubuntu 22.04, 24.04, 26.04 | Đã thử cài tự động |
-| Raspberry Pi OS, Armbian, DietPi, Linux Mint | Cùng họ Debian, chưa có bài thử tự động |
-| OpenMediaVault | Không cài được, vì hai bộ quản lý ghi đè cấu hình của nhau |
-| Fedora, Arch, openSUSE, Alpine | Chưa hỗ trợ, bộ cài sẽ dừng và không đổi gì |
+@@BANG@@
 
 ## Có gì bên trong
 
@@ -50,7 +52,7 @@ sudo ./install.sh --yes --data /srv/nas
 | Đám mây | Google Drive, OneDrive, Backblaze B2, hẹn giờ | rclone |
 | Ổ USB | Cắm vào rồi chép hai chiều bằng tay | |
 | Hệ thống | CPU, RAM, nhiệt độ, dịch vụ, nhật ký, bản vá | Cockpit |
-| Bảo mật | Tường lửa chỉ mở cho mạng nhà, tự cài bản vá, SSH chỉ dùng key (tuỳ chọn) | nftables, unattended-upgrades |
+| Bảo mật | Tường lửa chỉ mở cho mạng nhà, tự cài bản vá, SSH chỉ dùng key (tuỳ chọn) | nftables hoặc firewalld, trình quản lý gói của máy |
 
 Nếu bạn dùng Immich và để ảnh trên NAS, bộ cài có thể khoá thư mục ảnh: chỉ đọc, không chia sẻ, chỉ chép ra ngoài.
 
@@ -78,7 +80,9 @@ Xem đủ: `./install.sh --help`
 ## Bộ cài thay đổi gì trên máy
 
 - **Samba đã có sẵn** thì giữ nguyên cấu hình, chỉ thêm một dòng ở cuối `smb.conf`. Chưa có thì đặt cấu hình gọn, chỉ SMB2 trở lên, không cho khách vào.
-- **Dịch vụ khác đang chạy** không bị dừng, và các cổng đang mở vẫn mở sau khi bật tường lửa. Đang dùng ufw hoặc firewalld thì bộ cài để nguyên.
+- **Dịch vụ khác đang chạy** không bị dừng, và các cổng đang mở vẫn mở sau khi bật tường lửa. Đang dùng ufw thì bộ cài để nguyên.
+- **firewalld** (Fedora, Red Hat, openSUSE) vẫn được dùng tiếp. NAS chỉ thêm các luật mở cổng cho mạng nhà, và gỡ đúng các luật đó khi bạn tắt chia sẻ hoặc gỡ bỏ.
+- **SELinux** vẫn bật. Bộ cài chỉ mở một công tắc là `samba_export_all_rw`, để Samba đọc ghi được thư mục dữ liệu.
 - **SSH và Cockpit** chỉ vào được từ mạng nhà và VPN khi bật tường lửa. Nếu bạn đang SSH từ ngoài vào, bộ cài không bật tường lửa.
 - **Cài lỗi giữa chừng** thì tự gỡ và trả lại cấu hình cũ. Bản sao cấu hình nằm trong `/root/nas-nhe-sao-luu-*`.
 - **Không định dạng ổ, không sửa `/etc/fstab`.**

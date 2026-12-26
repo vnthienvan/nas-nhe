@@ -124,6 +124,23 @@ sudo systemctl reload nas-firewall
 
 Phần mềm chạy bằng Docker có `ports:` thì không cần làm bước này.
 
+Máy dùng **firewalld** thì mở cổng bằng lệnh của firewalld:
+
+```bash
+sudo firewall-cmd --permanent --add-port=8096/tcp && sudo firewall-cmd --reload
+```
+
+## Khác biệt giữa các dòng Linux
+
+| Dòng | Cần biết |
+|---|---|
+| AlmaLinux, Rocky, RHEL | Bộ cài bật thêm kho EPEL. RHEL phải đăng ký và tự bật EPEL trước |
+| Arch | Kho chính không có ProFTPD, nên FTP và SFTP để trống. Cài gói `proftpd` từ AUR rồi mở lại trang Chia sẻ là dùng được |
+| Arch, Tumbleweed | Không tự cài bản vá, vì các dòng này phải cập nhật cả hệ thống cùng lúc. Bạn tự chạy `sudo pacman -Syu` hoặc `sudo zypper dup` |
+| Arch | Cập nhật cả máy và khởi động lại **trước** khi cài. Nhân mới chưa được nạp thì NFS không chạy |
+
+Phần nào kho của máy không có gói thì bộ cài bỏ riêng phần đó, báo rõ, và vẫn cài các phần còn lại.
+
 ## Xử lý sự cố
 
 | Hiện tượng | Cách xử lý |

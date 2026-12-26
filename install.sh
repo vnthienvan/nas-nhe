@@ -171,7 +171,7 @@ Y
   st=""; [ "$SYNC" = 0 ] || { k=$(syncthing serve --help 2>&1); for x in --no-browser --no-restart; do grep -q -- "${x#--}" <<< "$k" && st="$st $x"; done; grep -q -- logflags <<< "$k" && st="$st --logflags=0"; }
   for x in "$S"/may-chu/don-vi/*; do k=$(basename "$x")
     case $k in nas-dongbo.service) [ "$SYNC" = 0 ] && continue;; nas-dammay*) [ "$CLOUD" = 0 ] && continue;; nas-nfs-lop.service) [ "$NFS" = 1 ] || continue;; nas-nfs-gan.service) [ "$NFS" = 2 ] || continue; k=nas-nfs-lop.service;; nas-firewall.service) [ "$FW" = 1 ] || continue;; esac
-    sed -e "s|@DATA@|$DATA|g;s|@OWNER@|$OWNER|g;s|@NHOM@|$NH|g;s|@ST_CO@|${st# }|g" -e "$([ -n "$LOCK" ] && echo "s|^#KHOA#||;s|@LOCK@|$LOCK|g" || echo '/^#KHOA#/d')" "$x" > $U/$k; chmod 644 $U/$k; done
+    sed -e "s|@DATA@|$DATA|g;s|@OWNER@|$OWNER|g;s|@NHOM@|$NH|g;s|@ST_CO@|${st# }|g" -e "$([ $SE = 1 ] && echo 's|^#SELINUX#||' || echo '/^#SELINUX#/d')" -e "$([ -n "$LOCK" ] && echo "s|^#KHOA#||;s|@LOCK@|$LOCK|g" || echo '/^#KHOA#/d')" "$x" > $U/$k; chmod 644 $U/$k; done
   [ "$SYNC" = 0 ] || { install -d -o "$OWNER" -g "$NH" -m 700 /var/lib/nas-dongbo; systemctl --global disable syncthing.service >/dev/null 2>&1; }
   [ "$CLOUD" = 0 ] || install -d -o "$OWNER" -g "$NH" -m 700 /var/lib/nas-dammay
   if [ "$NFS" != 0 ]; then

@@ -24,6 +24,7 @@ InaccessiblePaths=-/run/docker.sock -/run/podman -/run/containerd
 MemoryHigh=160M
 MemoryMax=200M
 NoNewPrivileges=yes
+#SELINUX#SELinuxContext=system_u:system_r:unconfined_service_t:s0
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

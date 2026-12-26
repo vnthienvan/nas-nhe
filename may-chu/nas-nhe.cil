@@ -1,0 +1,7 @@
+; SELinux: cho systemd chay dich vu cua NAS trong nhom unconfined_service_t.
+; Mac dinh SELinux ep lighttpd, proftpd vao khuon cua may chu web, FTP thong thuong (chi doc /var/www...),
+; nen khong mo duoc thu muc du lieu. Dich vu cua NAS da bi nhot bang hop cach ly cua systemd va chay
+; bang tai khoan thuong. lighttpd, proftpd khac tren may khong bi anh huong.
+(allow init_t unconfined_service_t (process2 (nnp_transition nosuid_transition)))
+(allow unconfined_service_t httpd_exec_t (file (entrypoint)))
+(allow unconfined_service_t ftpd_exec_t (file (entrypoint)))

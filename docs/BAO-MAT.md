@@ -17,7 +17,7 @@ NAS nhẹ được làm cho **mạng nhà**. Đừng mở cổng của NAS ra in
 - **NFS không hỏi mật khẩu.** Máy nào giữ đúng địa chỉ IP trong danh sách là vào được.
 - **FTP thường không mã hoá.** Chỉ bật khi thiết bị cũ không dùng được SFTP hoặc FTPS.
 - **Thiết bị đồng bộ được tin tưởng.** Chỉ chấp nhận thiết bị của bạn.
-- **Syncthing và rclone lấy từ kho của Debian, Ubuntu** nên thường cũ hơn bản mới nhất. Các tính năng dễ bị tấn công từ mạng (trang web, `serve`, `rc`) không được dùng.
+- **Syncthing và rclone lấy từ kho của máy**, trên Debian, Ubuntu thường cũ hơn bản mới nhất. Các tính năng dễ bị tấn công từ mạng (trang web, `serve`, `rc`) không được dùng.
 - **Đồng bộ không phải sao lưu.** Hãy giữ thêm một bản ở ổ khác hoặc trên đám mây.
 - `curl … | sudo bash` chạy mã từ GitHub bằng quyền root. Muốn đọc trước, hãy dùng cách `git clone`.
 

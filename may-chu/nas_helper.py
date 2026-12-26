@@ -1038,7 +1038,7 @@ def apply_web(st):
     changed = new != read(ETC + "/web.conf")
     write(ETC + "/web.conf", new)
     if on:
-        sh(["runuser", "-u", OWNER, "--", "lighttpd", "-tt", "-f", ETC + "/web.conf"])
+        sh(["runuser", "-u", OWNER, "--", "/usr/sbin/lighttpd", "-tt", "-f", ETC + "/web.conf"])
     if on:
         sh(["systemctl", "enable", "--now", "nas-web.service", "nas-link.timer"])
         if changed:
