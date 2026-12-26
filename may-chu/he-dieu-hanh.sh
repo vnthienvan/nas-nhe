@@ -28,7 +28,7 @@ cai_goi(){ case $PM in
 
 goi_khac(){ # ban cua ham goi() cho cac may khong dung apt
   say "1/6. Cài gói từ kho của máy"
-  local truoc x P T="" NFSG=nfs-utils THIEU=""; truoc=$(moi_goi); UU=0; SMB0=0; da_cai samba && [ -s /etc/samba/smb.conf ] && SMB0=1
+  local truoc x P T NFSG=nfs-utils; truoc=$(moi_goi); UU=0; SMB0=0; da_cai samba && [ -s /etc/samba/smb.conf ] && SMB0=1
   if [ $EL = 1 ] && ! dnf -q repolist 2>/dev/null | grep -qi '^epel'; then
     cai_goi epel-release || die "chưa bật được kho EPEL. Hãy bật theo https://docs.fedoraproject.org/en-US/epel/ rồi chạy lại."
     ! command -v crb >/dev/null || crb enable >> "$B/goi.log" 2>&1; bao "Đã bật kho EPEL"; fi
@@ -42,13 +42,15 @@ goi_khac(){ # ban cua ham goi() cho cac may khong dung apt
   command -v curl >/dev/null || P="$P curl"
   if [ "$NFS" = 1 ] && [ $NANG = 0 ] && { systemctl is-active -q nfs-server || grep -qsE '^[^#[:space:]]' /etc/exports; }; then NFS=0; bao "Máy đã dùng NFS riêng, để nguyên và không cài phần NFS"; fi
   # Phan nao kho khong co thi bo rieng phan do, cac phan khac van cai
-  them(){ if da_cai "$1" || co_goi "$1"; then P="$P $1"; else THIEU="$THIEU $1"; return 1; fi; }
+  them(){ if da_cai "$1" || co_goi "$1"; then P="$P $1"; else return 1; fi; }
   them proftpd; for x in lighttpd-mod_openssl cockpit-ws-selinux; do [ $PM = pacman ] || case " $P " in *" $x "*) ;; *) co_goi $x && P="$P $x";; esac; done
   [ "$NFS" = 0 ] || { P="$P $NFSG"; them bindfs; }
   [ "$SYNC" = 0 ] || them syncthing || { SYNC=0; bao "Kho của máy không có Syncthing nên bỏ phần đồng bộ thiết bị"; }
   [ "$CLOUD" = 0 ] || them rclone || { CLOUD=0; bao "Kho của máy không có rclone nên bỏ phần đám mây"; }
   [ -z "$VAK" ] && VA=0
-  cai_goi $P || { grep -iE "error|fail|nothing provides|conflict|not found|404" "$B/goi.log" | tail -12; tail -8 "$B/goi.log"
+  # Goi da co san thi bo qua: co the no den tu nguon khac (AUR, COPR) nen kho cua may khong biet
+  T=""; for x in $P; do da_cai "$x" || T="$T $x"; done
+  [ -z "$T" ] || cai_goi $T || { grep -iE "error|fail|nothing provides|conflict|not found|404" "$B/goi.log" | tail -12; tail -8 "$B/goi.log"
     [ $PM = pacman ] && die "chưa cài đủ gói. Trên Arch thường là do máy chưa cập nhật: chạy sudo pacman -Syu, khởi động lại rồi cài tiếp."; die "chưa cài đủ gói"; }
   # Nhan Linux va khoa kho goi co the bi keo theo: khong ghi vao danh sach se go
   THEM=$(comm -13 <(echo "$truoc") <(moi_goi) | grep -vE '^(kernel|linux|gpg-pubkey)' | tr '\n' ' '); CHE=""
