@@ -7,19 +7,19 @@ export LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 L=/usr/local/lib/nas; H=$L/nas-helper; U=/etc/systemd/system; TK=thu-cai-dat; LOI=0
 lay(){ python3 -I -c 'import json,sys;print(json.load(open("/etc/nas/cau-hinh.json"))[sys.argv[1]])' "$1"; }
 DATA=$(lay data) || { echo "Chua cai NAS nhe"; exit 1; }; OWNER=$(lay owner); LOCK=$(lay lock); NHOM=$(id -gn "$OWNER"); FWM=$(lay firewall)
-j(){ python3 -I -c "import json,sys; d=json.loads(sys.stdin.read().splitlines()[-1]); print(eval(sys.argv[1],{'d':d,'any':any}))" "$1"; }
+j(){ python3 -I -c "import json,sys; s=sys.stdin.read().strip(); d=json.loads(s if s[:2]=='{\n' else s.splitlines()[-1]); print(eval(sys.argv[1],{'d':d,'any':any}))" "$1"; }
 $H state | j "d['dav'] or any(d['ftp'].values()) or d['nfs']['on'] or bool(d['links'])" | grep -q False || { echo "Dang co cach chia se bat, khong thu"; exit 1; }
 say(){ echo; echo "== $*"; }; dat(){ echo "  DAT   $1"; }; hong(){ echo "  HONG  $1"; LOI=$((LOI+1)); }
 kt(){ if [ "$2" = "$3" ]; then dat "$1"; else hong "$1 (duoc: ${2:0:200})"; fi; }
 cho(){ local n=$1; shift; for _ in $(seq $((n*2))); do "$@" >/dev/null 2>&1 && return 0; sleep .5; done; return 1; }
-ram(){ echo "  RAM $1: $(awk '/^(anon|shmem) /{s+=$2}END{print int(s/1048576)}' "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1")/memory.stat" 2>/dev/null) MB"; }
-cong(){ [ "$FWM" = nas ] && nft list set inet nas_fw tcp_them | grep -cw "$1" || echo "${2:-0}"; }
-T="$DATA/Chia-se/.thu-cai"; W=$(mktemp -d /run/thu.XXXX); VB=/var/lib/nas-thu-b; PB=""; XB="$DATA/.thu-dong-bo"; VE="$DATA/.thu-ve"
+ram(){ systemctl is-active -q "$1" || { echo "  RAM $1: khong chay"; return 0; }; echo "  RAM $1: $(awk '/^(anon|shmem) /{s+=$2}END{print int(s/1048576)}' "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1")/memory.stat" 2>/dev/null) MB"; }
+cong(){ if [ "$FWM" = nas ]; then nft list set inet nas_fw tcp_them | grep -cw "$1"; else echo "${2:-0}"; fi; }
+T="$DATA/Chia-se/.thu-cai"; W=$(mktemp -d /run/thu.XXXX); VB=/var/lib/nas-thu-b; PB=""; F=""; A=""; V=""; K=""; K2=""; XB="$DATA/.thu-dong-bo"; VE="$DATA/.thu-ve"
 don(){ trap - EXIT; umount -f /run/thu-nfs /run/thu-smb 2>/dev/null; rmdir /run/thu-nfs /run/thu-smb 2>/dev/null; [ -z "$PB" ] || kill "$PB" 2>/dev/null; pkill -f -- "--home=$VB/h" 2>/dev/null; $H acct-del $TK >/dev/null 2>&1; rm -rf "$VB" "$T" "$XB" "$VE" "$W"; }
 trap don EXIT
 hh(){ $H "$@" > "$W/ra" 2> "$W/loi" || { hong "lenh $1: $(cat "$W/loi")"; return 1; }; }
 [ ! -e "$T" ] || { echo "Con thu muc thu cu $T"; exit 1; }
-runuser -u "$OWNER" -- mkdir "$T" "$XB"; head -c 2000000 /dev/urandom > "$W/f"; echo "xin chào" > "$T/a.txt"; cp "$W/f" "$T/b.bin"; M=$(openssl rand -hex 12); C="curl -sk -m 20"; X="$TK:$M"
+install -d -o "$OWNER" -g "$NHOM" "$T" "$XB"; head -c 2000000 /dev/urandom > "$W/f"; echo "xin chào" > "$T/a.txt"; cp "$W/f" "$T/b.bin"; M=$(openssl rand -hex 12); C="curl -sk -m 20"; X="$TK:$M"
 [ -z "$LOCK" ] || IM0=$(find "$DATA/$LOCK" -printf '%p %s %T@ %u\n' | sort | md5sum)
 
 say "Bo quan ly file"
@@ -86,7 +86,7 @@ Y
   [ -z "$LOCK" ] || { $H viec-them THU1 in "$LOCK" x '*' 02:00 0 >/dev/null 2>&1 && hong "phai chan ghi vao $LOCK" || dat "dam may khong ghi duoc vao anh Immich"; }
   hh viec-them THU1 out .thu-dong-bo Kho '*' 02:00 0 && A=$(j "d['ok']" < "$W/ra"); kt "hen gio 02:00" "$(systemctl show -p NextElapseUSecRealtime --value "nas-dammay-$A.timer" | grep -c ' 02:00')" 1; hh viec-chay "$A"; cho 40 sh -c "$H may | grep -q '\"state\": \"done\"'"
   kt "chep len giong het" "$(md5sum < "$K/Kho/lớn.bin" 2>&1)" "$(md5sum < "$W/f")"
-  runuser -u "$OWNER" -- sh -c "mkdir '$VE'; echo cu > '$VE/a.txt'; touch -d 2001-01-01 '$VE/a.txt'"; hh viec-them THU1 in .thu-ve Kho Sun 03:00 0 && V=$(j "d['ok']" < "$W/ra"); hh viec-chay "$V"; cho 40 cmp "$W/f" "$VE/lớn.bin"; cho 20 sh -c "! systemctl is-active 'nas-dammay-ve@$V' | grep -q activ[ai]"
+  install -d -o "$OWNER" -g "$NHOM" "$VE"; runuser -u "$OWNER" -- sh -c "echo cu > '$VE/a.txt'; touch -d 2001-01-01 '$VE/a.txt'"; hh viec-them THU1 in .thu-ve Kho Sun 03:00 0 && V=$(j "d['ok']" < "$W/ra"); hh viec-chay "$V"; cho 40 cmp "$W/f" "$VE/lớn.bin"; cho 20 sh -c "! systemctl is-active 'nas-dammay-ve@$V' | grep -q activ[ai]"
   kt "chep ve giong het" "$(md5sum < "$VE/lớn.bin" 2>&1) $(cat "$VE/a.txt")" "$(md5sum < "$W/f") a"; O="$DATA/Bản cũ từ đám mây"; kt "file bi thay duoc giu lai" "$(cat "$O/$V/"*/a.txt 2>&1)" cu; [ -z "$V" ] || rm -rf "${O:?}/$V"; rmdir "$O" 2>/dev/null
   [ $LOI = 0 ] || journalctl -u 'nas-dammay*' -n 15 --no-pager -o cat | sed 's/^/  | /'; hh viec-xoa "$A"; hh viec-xoa "$V"; hh may-xoa THU1; rm -rf $K; kt "xoa sach viec va hen gio" "$(ls $U | grep -c 'nas-dammay-.*timer')" 0; fi
 

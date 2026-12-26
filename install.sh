@@ -105,9 +105,17 @@ tom_tat(){
   [ "$YES" = 1 ] || co "Tiếp tục cài?" c || die "bạn đã chọn không cài"
 }
 
+# Trong luc apt cai goi, chan rieng cac dich vu trong CHE tu chay (policy-rc.d la cach Debian quy dinh). Xong thi tra lai file cu.
+PRC=/usr/sbin/policy-rc.d; PCHAN=0
+chan_dv(){
+  if [ -e $PRC ] || [ -L $PRC ]; then mv $PRC "$B/policy-rc.d"; fi; PCHAN=1
+  { echo '#!/bin/sh'; echo "# Tam thoi, do bo cai NAS nhe tao"; echo "if [ -d /proc/$$ ]; then case \"\$1\" in"; for x in $CHE; do echo "  ${x%.*}|${x%.*}.*) exit 101;;"; done; echo "  __khong__) ;; esac; fi"; echo "[ ! -x '$B/policy-rc.d' ] || exec '$B/policy-rc.d' \"\$@\""; echo 'exit 0'; } > $PRC; chmod 755 $PRC
+}
+tha_dv(){ [ $PCHAN = 1 ] || return 0; rm -f $PRC; if [ -e "$B/policy-rc.d" ] || [ -L "$B/policy-rc.d" ]; then mv "$B/policy-rc.d" $PRC; fi; PCHAN=0; }
+
 goi(){
   say "1/6. Cài gói từ kho của máy"
-  local P T="" v S; apt-get update -q > $B/apt-update.log 2>&1 || bao "Có nguồn cập nhật báo lỗi, vẫn thử tiếp (xem $B/apt-update.log)"
+  local P T="" v; apt-get update -q > $B/apt-update.log 2>&1 || bao "Có nguồn cập nhật báo lỗi, vẫn thử tiếp (xem $B/apt-update.log)"
   v=$(apt-cache policy cockpit | awk '/Candidate:/{print $2}'); [ -n "$v" ] && [ "$v" != "(none)" ] || die "kho của máy không có Cockpit"
   if dpkg --compare-versions "$v" lt 265; then
     T="$VERSION_CODENAME-backports"; v=$(apt-cache madison cockpit | awk -v t="$T/" 'index($0,t){print $3; exit}')
@@ -119,11 +127,12 @@ goi(){
   UU=0; da_cai unattended-upgrades && UU=1; SMB0=0; da_cai samba && SMB0=1
   MOI=""; for x in cockpit $P; do da_cai $x || MOI="$MOI $x"; done
   # Dich vu cua goi moi khong duoc tu chay; goi da co san thi khong dung toi
-  CHE=""; for x in lighttpd:lighttpd proftpd-core:proftpd nfs-kernel-server:nfs-server nfs-kernel-server:nfs-blkmap rpcbind:rpcbind.socket rpcbind:rpcbind; do case " $P rpcbind:$NFS " in *" ${x%%:*} "*|*" ${x%%:*}:1 "*) ;; *) continue;; esac; da_cai ${x%%:*} || { systemctl mask ${x##*:} >/dev/null 2>&1; CHE="$CHE ${x##*:}"; }; done
+  CHE=""; for x in lighttpd:lighttpd proftpd-core:proftpd nfs-kernel-server:nfs-server nfs-kernel-server:nfs-blkmap rpcbind:rpcbind.socket rpcbind:rpcbind; do case " $P rpcbind:$NFS " in *" ${x%%:*} "*|*" ${x%%:*}:1 "*) ;; *) continue;; esac; da_cai ${x%%:*} || CHE="$CHE ${x##*:}"; done; chan_dv
   cai(){ apt-get -s --no-install-recommends install "$@" > $B/mo-phong.txt 2>&1 || { tail -5 $B/mo-phong.txt; return 1; }; ! grep -q '^Remv' $B/mo-phong.txt || { echo "  Gói mới đòi gỡ gói đang có:"; grep '^Remv' $B/mo-phong.txt; return 1; }
-    THEM="$THEM $(awk '/^Inst/ && $3 !~ /^\[/ {print $2}' $B/mo-phong.txt | tr '\n' ' ')"; apt-get install -y -q --no-install-recommends -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@" >> $B/apt.log 2>&1 || { tail -15 $B/apt.log; return 1; }; }
+    THEM="$THEM $(awk '/^Inst/ && $3 !~ /^\[/ {print $2}' $B/mo-phong.txt | tr '\n' ' ')"; apt-get install -y -q --no-install-recommends -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@" >> $B/apt.log 2>&1 || { grep -iE "error|fail|lỗi" $B/apt.log | tail -15; tail -15 $B/apt.log; return 1; }; }
   if [ -n "$T" ]; then da_cai cockpit && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' cockpit)" ge 265 || cai -t "$T" cockpit || die "chưa cài được Cockpit"; else cai cockpit || die "chưa cài được Cockpit"; fi
   cai $P || die "chưa cài đủ gói"
+  tha_dv; for x in $CHE; do systemctl mask --now $x >/dev/null 2>&1; done
   bao "Gói mới:${MOI:- không có}"
 }
 
@@ -246,7 +255,7 @@ va_ssh(){
 }
 
 ket(){
-  local r=$?; trap - EXIT; [ -z "$TAM" ] || rm -rf "$TAM"; [ $XONG = 1 ] && exit $r; [ -n "$B" ] || exit $r
+  local r=$?; trap - EXIT; [ -z "$TAM" ] || rm -rf "$TAM"; [ $XONG = 1 ] && exit $r; [ -n "$B" ] || exit $r; tha_dv
   if [ $NANG = 1 ]; then [ -d $B/lib ] && { cp -a $B/lib/. $L/; cp -a $B/trang/. $TRANG/; cp -a $B/etc-nas/. $E/; cp -a $B/don-vi/. $U/ 2>/dev/null; systemctl daemon-reload; }; echo "Đã trả lại bản trước. Nhật ký: $B" >&2
   elif [ "$DOI" = 1 ]; then echo "Đang trả máy về như trước khi cài…" >&2; mkdir -p $E; printf '%s\n' $THEM > $E/goi.txt; printf '%s\n' $CHE > $E/che.txt; bash "$S/uninstall.sh" --yes --purge-packages > $B/go.log 2>&1; echo "Xong. Dữ liệu trong $DATA không bị đụng tới. Nhật ký: $B" >&2; fi
   exit 1

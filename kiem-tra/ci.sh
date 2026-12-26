@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cai, thu that, cai lai (nang cap), thu cai loi, go bo. Chi chay tren may thu cua GitHub Actions.
 set -u -o pipefail; export DEBIAN_FRONTEND=noninteractive; S=$(cd "$(dirname "$0")/.." && pwd); D=/srv/nas-thu
-b(){ echo; echo "######## $*"; }; loi(){ echo "HONG: $*"; journalctl -u 'nas-*' -u smbd -u cockpit --no-pager -n 60 2>/dev/null; tail -20 /root/nas-nhe-sao-luu-*/apt.log 2>/dev/null; exit 1; }
+b(){ echo; echo "######## $*"; }; loi(){ echo "HONG: $*"; journalctl -u 'nas-*' -u smbd -u cockpit --no-pager -n 60 2>/dev/null; tail -150 /root/nas-nhe-sao-luu-*/apt.log 2>/dev/null; exit 1; }
 b "Chuan bi: thu muc anh Immich gia, tuong lua cu tat"
 mkdir -p $D/immich_data/library; echo anh > $D/immich_data/library/a.jpg; echo x > $D/immich_data/library/.immich; systemctl is-active -q ufw && ufw disable >/dev/null 2>&1
 dpkg -l | awk '/^ii/{print $2}' | sort > /root/goi-truoc; ss -ltnH | awk '{print $4}' | sort -u > /root/cong-truoc

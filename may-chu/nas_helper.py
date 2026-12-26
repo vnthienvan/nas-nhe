@@ -691,7 +691,7 @@ def shareable(p):
 def smb_sections():
     """Cac muc Samba dang nhan: {ten: noi dung}."""
     p = re.split(r"^\[(.+)\]$", sh(["testparm", "-s", SMB_MAIN]), flags=re.M)
-    return dict(zip([x.casefold() for x in p[1::2]], p[2::2]))
+    return dict(zip([x.casefold() for x in p[1::2]], [x.strip() for x in p[2::2]]))
 
 
 def smb_foreign():
@@ -818,7 +818,9 @@ Group %(group)s
 MaxInstances 20
 PidFile %(run)s/pid
 ScoreboardFile %(run)s/scoreboard
-DelayTable %(run)s/delay
+<IfModule mod_delay.c>
+  DelayTable %(run)s/delay
+</IfModule>
 WtmpLog off
 TransferLog none
 ControlsEngine off

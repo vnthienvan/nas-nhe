@@ -609,6 +609,7 @@ def c_viec_them(rid, way, p, dest, day, at, lim):
             n.owner_can(p)
             if not r.get("read"):
                 raise Fail("Tài khoản này chỉ được cấp quyền tải lên. Hãy kết nối lại và cho phép đọc.")
+            n.ensure(OLD)          # rclone chay bang tai khoan thuong, khong tu tao duoc trong o cua root
         i = secrets.token_hex(4)
         m["jobs"][i] = j = {"remote": rid, "way": way, "path": p, "dest": dest, "day": day, "at": at, "lim": int(lim), "on": True}
         save_meta(m)
