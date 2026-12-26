@@ -160,8 +160,9 @@ def c_dongbo_on(on):
             if on:
                 if not n.TEST:
                     if not get(ST_HOME + "/config.xml"):
-                        for more in (["--no-default-folder", "--skip-port-probing"], ["--no-default-folder"], ["--no-port-probing"], []):      # ten tuy chon doi theo tung ban
-                            r = as_owner(["/usr/bin/syncthing", "generate", "--home=" + ST_HOME, *more], env={"HOME": ST_HOME})
+                        gen, home = ["generate", "--home=" + ST_HOME], "--generate=" + ST_HOME
+                        for more in ([*gen, "--no-default-folder", "--skip-port-probing"], [*gen, "--no-default-folder"], [*gen, "--no-port-probing"], gen, ["serve", home, "--no-default-folder"]):      # cu phap doi theo tung ban
+                            r = as_owner(["/usr/bin/syncthing", *more], env={"HOME": ST_HOME})
                             if not r.returncode:
                                 break
                         if r.returncode:

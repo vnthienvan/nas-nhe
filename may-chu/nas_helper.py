@@ -805,7 +805,7 @@ $HTTP["url"] =~ "^/dav/" {
 
 FTP = """# Do trang Quan ly NAS tao. Dung sua tay.
 ModulePath %(mod)s
-LoadModule mod_tls.c
+%(roi)sLoadModule mod_tls.c
 LoadModule mod_sftp.c
 ServerName "NAS"
 ServerIdent on "NAS"
@@ -877,6 +877,8 @@ def ftp_conf(f, **kw):
     v = {"mod": CFG.get("proftpd", "/usr/lib/proftpd"), "user": "proftpd", "group": "nogroup", "run": "/run/nas-ftp", "etc": ETC, "rootlogin": "off", "bind": "0.0.0.0",
          "p21": 21, "p22": SFTP_PORT, "pas0": PASV[0], "pas1": PASV[-1], "req": "off" if f["ftp"] else "on", **kw}
     v["tls"] = FTP_TLS % v if f["ftps"] else ""
+    # Debian 13 tach may phan nay ra ngoai, cac ban truoc co san ben trong
+    v["roi"] = "".join(f"LoadModule {m}.c\n" for m in ("mod_ls", "mod_xfer", "mod_delay") if os.path.exists(f"{v['mod']}/{m}.so"))
     return FTP % v + (FTP_21 % v if f["ftps"] or f["ftp"] else "") + (FTP_SSH % v if f["sftp"] else "")
 
 
@@ -897,12 +899,21 @@ def apply_ftp(st, restart=False):
         sh(["systemctl", "reset-failed", unit], check=False)          # ProFTPD doi khi loi luc dang tat, vo hai
         return
     new = ftp_conf(f)
-    changed = restart or new != read(ETC + "/ftp.conf")
+    old_kex, cur = new.replace("curve25519-sha256 ", ""), read(ETC + "/ftp.conf")          # ProFTPD 1.3.7 khong co curve25519-sha256
+    changed = restart or cur not in (new, old_kex)
+    if not changed:
+        new = cur
     ftp_passwd()
     write(ETC + "/ftp.conf", new, 0o600)
     if changed:
         os.makedirs("/run/nas-ftp" if not TEST else ETC, exist_ok=True)
-        sh(["proftpd", "-t", "-c", ETC + "/ftp.conf"])
+        try:
+            sh(["proftpd", "-t", "-c", ETC + "/ftp.conf"])
+        except Fail as e:
+            if "curve25519" not in str(e):
+                raise
+            write(ETC + "/ftp.conf", old_kex, 0o600)
+            sh(["proftpd", "-t", "-c", ETC + "/ftp.conf"])
     sh(["systemctl", "enable", unit])
     sh(["systemctl", "restart" if changed else "start", unit])
 

@@ -65,7 +65,7 @@ if [ -e $U/nas-dongbo.service ]; then say "Dong bo thiet bi (Syncthing) voi mot 
   kt "chi nghe cong 22000, khong co trang web" "$(ss -ltnpH | grep "pid=$P," | awk '{print $4}' | sed 's/.*://' | sort -u | tr '\n' ' ')" "22000 "; kt "tuong lua mo 22000" "$(cong 22000 1)" 1
   kt "khong ra internet, khong gui thong ke" "$(grep -oE '<(globalAnnounceEnabled|relaysEnabled|natEnabled|crashReportingEnabled)>false|<urAccepted>-1' $V | sort -u | wc -l)" 5
   [ -z "$LOCK" ] || kt "Syncthing khong thay anh Immich" "$(nsenter -t "$P" -m runuser -u "$OWNER" -- ls "$DATA/$LOCK" 2>/dev/null | wc -l)" 0
-  install -d -o "$OWNER" -g "$NHOM" -m 700 $VB; for o in "--no-default-folder --skip-port-probing" "--no-default-folder" "--no-port-probing" ""; do runuser -u "$OWNER" -- env HOME=$VB syncthing generate --home=$VB/h $o >/dev/null 2>&1 && break; done
+  install -d -o "$OWNER" -g "$NHOM" -m 700 $VB; for o in "generate --home=$VB/h --no-default-folder --skip-port-probing" "generate --home=$VB/h --no-default-folder" "generate --home=$VB/h --no-port-probing" "serve --generate=$VB/h --no-default-folder"; do runuser -u "$OWNER" -- env HOME=$VB syncthing $o >/dev/null 2>&1 && break; done
   sed -i 's#AnnounceEnabled>true#AnnounceEnabled>false#;s#<relaysEnabled>true#<relaysEnabled>false#;s#<natEnabled>true#<natEnabled>false#;s#<urAccepted>0#<urAccepted>-1#;s#<crashReportingEnabled>true#<crashReportingEnabled>false#;s#<listenAddress>default#<listenAddress>tcp://127.0.0.1:22998#;s#127.0.0.1:8384#127.0.0.1:18384#' $VB/h/config.xml
   runuser -u "$OWNER" -- env HOME=$VB STNOUPGRADE=1 syncthing serve --no-restart --no-browser --home=$VB/h --gui-address=127.0.0.1:18384 > "$W/b.log" 2>&1 & PB=$!
   Q="curl -s -m 8 -H X-API-Key:$(grep -oP '(?<=<apikey>)[^<]+' $VB/h/config.xml) http://127.0.0.1:18384/rest"; cho 20 $Q/system/status -f; IB=$($Q/system/status | j "d['myID']"); hh dongbo-dev "$IB" "Máy thử"
@@ -88,11 +88,11 @@ Y
   kt "chep len giong het" "$(md5sum < "$K/Kho/lớn.bin" 2>&1)" "$(md5sum < "$W/f")"
   install -d -o "$OWNER" -g "$NHOM" "$VE"; runuser -u "$OWNER" -- sh -c "echo cu > '$VE/a.txt'; touch -d 2001-01-01 '$VE/a.txt'"; hh viec-them THU1 in .thu-ve Kho Sun 03:00 0 && V=$(j "d['ok']" < "$W/ra"); hh viec-chay "$V"; cho 40 cmp "$W/f" "$VE/lớn.bin"; cho 20 sh -c "! systemctl is-active 'nas-dammay-ve@$V' | grep -q activ[ai]"
   kt "chep ve giong het" "$(md5sum < "$VE/lớn.bin" 2>&1) $(cat "$VE/a.txt")" "$(md5sum < "$W/f") a"; O="$DATA/Bản cũ từ đám mây"; kt "file bi thay duoc giu lai" "$(cat "$O/$V/"*/a.txt 2>&1)" cu; [ -z "$V" ] || rm -rf "${O:?}/$V"; rmdir "$O" 2>/dev/null
-  [ $LOI = 0 ] || journalctl -u 'nas-dammay*' -n 15 --no-pager -o cat | sed 's/^/  | /'; hh viec-xoa "$A"; hh viec-xoa "$V"; hh may-xoa THU1; rm -rf $K; kt "xoa sach viec va hen gio" "$(ls $U | grep -c 'nas-dammay-.*timer')" 0; fi
+  [ $LOI = 0 ] || { tail -n +1 /var/lib/nas-dammay/kq/*.json; echo; }; [ $LOI = 0 ] || journalctl -u 'nas-dammay*' -n 15 --no-pager -o cat | sed 's/^/  | /'; hh viec-xoa "$A"; hh viec-xoa "$V"; hh may-xoa THU1; rm -rf $K; kt "xoa sach viec va hen gio" "$(ls $U | grep -c 'nas-dammay-.*timer')" 0; fi
 
 say "Cockpit va kiem tra cuoi"; hh acct-del $TK
 kt "Cockpit thay trang Quan ly NAS" "$(cd / && cockpit-bridge --packages 2>/dev/null | grep -c '/usr/local/share/cockpit/nas')" 1
 kt "khong con tai khoan tam" "$(getent passwd $TK | wc -l)$(pdbedit -L 2>/dev/null | grep -c $TK)" 00; kt "tat ca dang tat" "$(systemctl is-active nas-web nas-ftp nas-dongbo nas-nfs-lop | grep -c '^active')" 0
 [ -z "$LOCK" ] || kt "anh Immich khong doi" "$(find "$DATA/$LOCK" -printf '%p %s %T@ %u\n' | sort | md5sum)" "$IM0"
-kt "khong dich vu nas nao loi" "$(systemctl --failed --no-legend 'nas-*' | wc -l)" 0
+kt "khong dich vu nas nao loi" "$(systemctl list-units --failed --no-legend 'nas-*' | wc -l)" 0
 don; echo; [ $LOI = 0 ] && echo "KET QUA: DAT" || { echo "KET QUA: $LOI phep thu HONG"; exit 1; }
