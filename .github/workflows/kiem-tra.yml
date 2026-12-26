@@ -76,6 +76,13 @@ jobs:
             anh: https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2
             truoc: pacman -Syu --noconfirm
             lai: "1"
+          - ten: Arch Linux, ProFTPD từ AUR
+            anh: https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2
+            truoc: >-
+              pacman -Syu --noconfirm; pacman -S --needed --noconfirm base-devel git mariadb-libs postgresql-libs hiredis libsodium libldap perl;
+              useradd -m xay; runuser -u xay -- sh -c 'cd && git clone -q https://aur.archlinux.org/proftpd.git && cd proftpd && makepkg --noconfirm';
+              pacman -U --noconfirm /home/xay/proftpd/proftpd-*.pkg.tar.zst
+            lai: "1"
     name: ${{ matrix.ten }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35

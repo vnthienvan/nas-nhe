@@ -178,6 +178,8 @@ Y
     mkdir -p $U/nfs-server.service.d /etc/exports.d /etc/nfs.conf.d; printf '[Unit]\nRequires=nas-nfs-lop.service\nAfter=nas-nfs-lop.service\n' > $U/nfs-server.service.d/nas.conf
     printf '[nfsd]\nvers3=n\nvers4=y\nudp=n\nthreads=2\ngrace-time=15\nlease-time=15\n[mountd]\nthreads=1\n' > /etc/nfs.conf.d/nas.conf
     [ -e $E/nas.exports ] || : > $E/nas.exports; ln -sfn $E/nas.exports /etc/exports.d/nas.exports
+    # May moi chua tung dung NFS thi chua co file nay, mountd cua ban moi se tu thoat
+    [ ! -d /var/lib/nfs ] || [ -e /var/lib/nfs/etab ] || { : > /var/lib/nfs/etab; [ $SE = 0 ] || restorecon /var/lib/nfs/etab; }
     systemctl unmask nfs-server.service >/dev/null 2>&1; [ $NANG = 1 ] || systemctl disable nfs-server.service >/dev/null 2>&1
     if modprobe nfsd 2>/dev/null || grep -qw nfsd /proc/filesystems; then touch $E/nfs-duoc; else rm -f $E/nfs-duoc; bao "Nhân Linux của máy không có NFS, phần này sẽ tắt"; fi
   fi

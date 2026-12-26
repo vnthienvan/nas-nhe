@@ -8,6 +8,7 @@ ExecStart=/usr/sbin/proftpd -n -c /etc/nas/ftp.conf
 Restart=on-failure
 RestartSec=5
 RuntimeDirectory=nas-ftp
+RuntimeDirectoryPreserve=yes
 NoNewPrivileges=yes
 #SELINUX#SELinuxContext=system_u:system_r:unconfined_service_t:s0
 ProtectSystem=strict

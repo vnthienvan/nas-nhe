@@ -19,7 +19,7 @@ for m in /run/nas-usb/*; do mountpoint -q "$m" 2>/dev/null && umount "$m"; done
 [ -e $U/nas-firewall.service ] && { systemctl disable --now nas-firewall 2>/dev/null; nft delete table inet nas_fw 2>/dev/null; }
 if [ -s $E/firewalld.txt ]; then while IFS=$'\t' read -r z l; do for x in "" --permanent; do firewall-cmd $x --zone="$z" --remove-rich-rule="$l" >/dev/null 2>&1; done; done < $E/firewalld.txt; fi
 systemctl disable --now nas-tu-va.timer 2>/dev/null; rm -f $U/nas-tu-va.{service,timer}
-rm -f $U/{nas-web,nas-ftp,nas-link,nas-nfs-lop,nas-dongbo,nas-firewall,nas-dammay@,nas-dammay-ve@}.service $U/nas-link.timer /etc/nas-firewall.nft /etc/nas-firewall-them.nft; systemctl daemon-reload; systemctl reset-failed 'nas-*' 2>/dev/null
+rm -f $U/{nas-web,nas-ftp,nas-link,nas-nfs-lop,nas-dongbo,nas-firewall,nas-dammay@,nas-dammay-ve@}.service $U/nas-link.timer /etc/nas-firewall.nft /etc/nas-firewall-them.nft; systemctl daemon-reload; systemctl reset-failed 'nas-*' 2>/dev/null; rm -rf /run/nas-ftp
 
 go_goi(){ case $PM in apt-get) apt-get purge -y -q "$@";; dnf) dnf -y --setopt=clean_requirements_on_remove=False remove "$@";; zypper) zypper -n remove "$@";; pacman) pacman -R --noconfirm "$@";; esac; }
 echo "== Tài khoản chia sẻ và Samba"

@@ -921,13 +921,15 @@ def apply_ftp(st, restart=False):
     ftp_passwd()
     write(ETC + "/ftp.conf", new, 0o600)
     if changed:
-        os.makedirs("/run/nas-ftp" if not TEST else ETC, exist_ok=True)
+        run = "/run/nas-ftp" if not TEST else ETC
+        os.makedirs(run, exist_ok=True)
         try:
             sh(["proftpd", "-t", "-c", ETC + "/ftp.conf"])
         except Fail as e:
             if "curve25519" not in str(e):
                 raise
             write(ETC + "/ftp.conf", old_kex, 0o600)
+            os.makedirs(run, exist_ok=True)
             sh(["proftpd", "-t", "-c", ETC + "/ftp.conf"])
     sh(["systemctl", "enable", unit])
     sh(["systemctl", "restart" if changed else "start", unit])
