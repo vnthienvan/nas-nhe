@@ -1,0 +1,7 @@
+[Unit]
+Description=Don link chia se het han moi 5 phut
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target

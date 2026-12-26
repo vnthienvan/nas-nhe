@@ -1,0 +1,5 @@
+#!/usr/bin/python3 -IS
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import nas_helper
+nas_helper.start()

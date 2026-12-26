@@ -1,0 +1,45 @@
+[Unit]
+Description=Chep tu dam may ve, viec %i
+RequiresMountsFor=@DATA@
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+TimeoutStopSec=20
+KillMode=mixed
+User=@OWNER@
+Group=@NHOM@
+Environment=HOME=/var/lib/nas-dammay GOMEMLIMIT=110MiB GOGC=50 LC_ALL=C.UTF-8
+ExecStart=/usr/bin/python3 -IS /usr/local/lib/nas/nas_dammay.py %i
+SuccessExitStatus=1
+StateDirectory=nas-dammay
+StateDirectoryMode=0700
+RuntimeDirectory=nas-dammay
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=@DATA@
+#KHOA#ReadOnlyPaths=@DATA@/@LOCK@
+InaccessiblePaths=-/run/docker.sock -/run/podman -/run/containerd
+MemoryHigh=160M
+MemoryMax=200M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+UMask=0022
+Nice=10
+IOSchedulingClass=idle
+CPUWeight=30

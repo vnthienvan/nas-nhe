@@ -1,0 +1,33 @@
+# Tuong lua cua NAS. Chi quan ly bang rieng "nas_fw", khong dung toi luat cua Docker hay phan mem khac.
+# Cong cua tung cach chia se do trang Quan ly NAS bat/tat trong /etc/nas-firewall-them.nft.
+# Muon mo them mot cong: them vao dong "cong giu nguyen" roi chay: systemctl reload nas-firewall
+table inet nas_fw
+delete table inet nas_fw
+table inet nas_fw {
+  set tcp_them { type inet_service; }
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    iifname "lo" accept
+    # VPN va mang noi bo cua may ao, container
+    iifname "tailscale*" accept
+    iifname "wg*" accept
+    iifname "zt*" accept
+    iifname "docker*" accept
+    iifname "br-*" accept
+    iifname "podman*" accept
+    iifname "virbr*" accept
+    iifname "lxc*" accept
+    ct state invalid drop
+    meta l4proto { icmp, ipv6-icmp } accept
+    udp sport 67 udp dport 68 accept
+    ip6 saddr fe80::/10 udp dport 546 accept
+    # cong giu nguyen: da mo tu truoc khi cai NAS
+@GIU@
+    ip saddr { @LAN@ } tcp dport { @SSH@, 445, 9090 } accept
+    ip6 saddr { fe80::/10, fc00::/7 } tcp dport { @SSH@, 445, 9090 } accept
+    ip saddr { @LAN@ } tcp dport @tcp_them accept
+    counter
+  }
+}
+include "/etc/nas-firewall-them.nft"

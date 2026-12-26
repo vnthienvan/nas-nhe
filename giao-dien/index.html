@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quản lý NAS</title>
+<link rel="stylesheet" href="nas.css">
+<script src="../base1/cockpit.js"></script>
+<script src="cau-hinh.js" defer></script>
+<script src="nas.js" defer></script>
+<script src="tep.js" defer></script>
+<script src="chia-se.js" defer></script>
+<script src="dong-bo.js" defer></script>
+</head>
+<body>
+<div id="home" class="home">
+  <div class="statusbar"><span id="sb-time"></span><span id="sb-info"></span></div>
+  <h1 class="vh">Quản lý NAS</h1>
+  <div class="home-body">
+    <div class="widgets">
+      <a class="widget w-status" href="#/he-thong/bao-mat">
+        <span id="overall-icon" class="icon-lg" aria-hidden="true"></span>
+        <svg class="logo" xmlns="http://www.w3.org/2000/svg" width="620" height="310" viewBox="20 40 620 310" role="img" aria-labelledby="dzu-title" data-dzu-assembly="true">
+          <title id="dzu-title">DZU</title>
+          <g transform="translate(0 387) scale(.1 -.1)" fill="var(--brand-wordmark, #00459E)">
+            <path class="dzu-tile-crown" fill="#587BF6" d="M1232 2953 l3 -498 493 -3 492 -2 0 500 0 500 -495 0 -495 0 2 -497z"/>
+            <path class="dzu-tile-wing" fill="#36B5FF" d="M220 1945 l0 -495 495 0 495 0 0 495 0 495 -495 0 -495 0 0 -495z"/>
+            <path class="dzu-letter-d" d="M2870 1141 l0 -711 298 0 c305 0 374 6 484 40 201 62 374 242 435 451 103 357 -57 729 -373 864 -129 56 -148 58 -506 62 l-338 5 0 -711z m611 419 c163 -31 274 -143 315 -317 36 -153 -19 -336 -128 -428 -18 -16 -62 -42 -98 -59 -63 -30 -69 -31 -232 -34 l-168 -4 0 426 0 426 129 0 c70 0 153 -5 182 -10z"/>
+            <path class="dzu-letter-z" d="M4290 1390 l0 -130 210 0 c116 0 210 -4 210 -9 0 -5 -97 -172 -216 -372 -119 -200 -222 -376 -230 -391 -32 -61 -57 -58 436 -58 l450 0 0 135 0 135 -229 2 -229 3 229 385 c125 212 228 395 228 408 l1 22 -430 0 -430 0 0 -130z"/>
+            <path class="dzu-letter-u" d="M5340 1182 c0 -307 2 -346 20 -418 59 -229 244 -364 500 -364 194 0 349 78 441 221 64 100 69 141 69 541 l0 358 -145 0 -145 0 0 -318 c0 -348 -5 -391 -57 -453 -88 -104 -281 -89 -350 28 l-28 48 -3 348 -3 347 -149 0 -150 0 0 -338z"/>
+            <path class="dzu-tile-base" d="M1230 925 l0 -495 495 0 495 0 0 495 0 495 -495 0 -495 0 0 -495z"/>
+          </g>
+        </svg>
+        <span id="overall" class="w-title" aria-live="polite">Đang kiểm tra NAS…</span>
+        <span id="overall-sub" class="muted"></span>
+      </a>
+      <a class="widget w-ssd" href="#/tep" id="w-ssd"></a>
+      <a class="widget w-live" href="#/he-thong/hoat-dong" id="w-live"></a>
+      <div class="widget w-path"><span class="w-head">Đường đi của ảnh</span><ol id="path" class="path"></ol></div>
+    </div>
+    <p id="limited" class="notice" hidden>Đang xem ở chế độ giới hạn. Bấm <b>Limited access</b> ở góc trên của Cockpit và nhập mật khẩu để dùng Tệp, Chia sẻ và các nút điều khiển.</p>
+    <div id="usb" class="usb" hidden></div>
+    <ul id="apps" class="apps"></ul>
+  </div>
+  <ul id="dock" class="dock"></ul>
+</div>
+
+<div id="win" class="win" hidden>
+  <aside id="side" class="side">
+    <button type="button" class="home-btn" id="go-home"></button>
+    <h1 id="side-title"></h1>
+    <nav id="side-nav" aria-label="Mục"></nav>
+    <div id="side-foot" class="side-foot"></div>
+  </aside>
+  <main id="main" class="main">
+    <section id="p-tep" hidden></section>
+    <section id="p-chia-se" class="page" hidden></section>
+    <section id="p-dong-bo" class="page" hidden></section>
+    <section id="p-hoat-dong" class="page" hidden>
+      <h2 class="big">Hoạt động</h2>
+      <div class="card">
+        <div class="card-head"><h3>Từ lúc mở trang</h3><button class="link" id="toggle-table" type="button" aria-expanded="false">Xem dạng bảng</button></div>
+        <div id="strips" class="strips" tabindex="0" role="group" aria-label="Biểu đồ hoạt động. Dùng phím mũi tên trái, phải để xem từng thời điểm."></div>
+        <div id="strip-table" class="scroll" hidden></div>
+      </div>
+      <h3 class="group">Dung lượng</h3><div class="card" id="storage"></div>
+      <h3 class="group">Máy đang kết nối vào thư mục mạng</h3><div class="card scroll" id="clients"></div>
+      <h3 class="group">Thiết bị</h3><dl id="device" class="cells facts"></dl>
+    </section>
+    <section id="p-dich-vu" class="page" hidden>
+      <h2 class="big">Dịch vụ</h2>
+      <ul id="services" class="cells rows"></ul>
+      <h3 class="group">Nguồn điện</h3>
+      <div class="cells"><button class="cell act" id="btn-reboot" type="button">Khởi động lại NAS</button><button class="cell act danger" id="btn-poweroff" type="button">Tắt NAS</button></div>
+    </section>
+    <section id="p-bao-mat" class="page" hidden>
+      <h2 class="big">Bảo mật</h2>
+      <ul id="checks" class="cells rows"></ul>
+      <h3 class="group" id="upd-title">Gói chờ cập nhật</h3><div class="card" id="updates"></div>
+    </section>
+    <section id="p-nhat-ky" class="page wide" hidden>
+      <div class="card-head"><h2 class="big">Nhật ký</h2>
+        <div class="seg" role="group" aria-label="Mức độ"><button type="button" data-prio="3" aria-pressed="false">Lỗi</button><button type="button" data-prio="4" aria-pressed="true">Lỗi và cảnh báo</button><button type="button" data-prio="6" aria-pressed="false">Tất cả</button></div></div>
+      <div id="logs" class="card scroll"></div>
+    </section>
+  </main>
+</div>
+
+<div id="look" class="look" hidden></div>
+<div id="menu" class="menu" role="menu" hidden></div>
+<div id="tray" class="tray" hidden></div>
+<div id="tip" class="tip" role="status" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form id="dlg-form">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-body"></p>
+    <div id="dlg-content"></div>
+    <div id="dlg-warn" class="dlg-warn" hidden><p id="dlg-warn-text"></p><label><input type="checkbox" id="dlg-ack"> <span id="dlg-ack-text"></span></label></div>
+    <p id="dlg-error" class="err" role="alert" hidden></p>
+    <div class="dlg-actions"><button class="btn" type="button" id="dlg-cancel">Huỷ</button><button class="btn primary" type="submit" id="dlg-ok"></button></div>
+  </form>
+</dialog>
+</body>
+</html>

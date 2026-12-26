@@ -1,0 +1,28 @@
+[Unit]
+Description=FTPS, SFTP va FTP cua NAS
+RequiresMountsFor=@DATA@
+After=network-online.target nas-firewall.service
+[Service]
+Environment=LC_ALL=C.UTF-8
+ExecStart=/usr/sbin/proftpd -n -c /etc/nas/ftp.conf
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=nas-ftp
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SETUID CAP_SETGID CAP_SYS_CHROOT CAP_DAC_READ_SEARCH CAP_CHOWN CAP_FOWNER CAP_FSETID CAP_KILL CAP_AUDIT_WRITE
+ReadWritePaths=@DATA@/Chia-se
+#KHOA#InaccessiblePaths=@DATA@/@LOCK@
+InaccessiblePaths=-/run/docker.sock -/run/podman -/run/containerd
+MemoryMax=96M
+[Install]
+WantedBy=multi-user.target

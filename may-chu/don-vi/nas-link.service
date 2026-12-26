@@ -1,0 +1,5 @@
+[Unit]
+Description=Don link chia se het han
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/nas/nas-helper link-clean

@@ -1,0 +1,12 @@
+[Unit]
+Description=Tuong lua cua NAS
+Wants=network-pre.target
+Before=network-pre.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nas-firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/nas-firewall.nft
+ExecStop=/usr/sbin/nft delete table inet nas_fw
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,47 @@
+[Unit]
+Description=Dong bo thu muc giua cac thiet bi (Syncthing)
+RequiresMountsFor=@DATA@
+Wants=network-online.target
+After=network-online.target nas-firewall.service
+[Service]
+User=@OWNER@
+Group=@NHOM@
+# STMONITORED: bo tien trinh trong coi cua Syncthing (16 MB), systemd lo viec khoi dong lai
+Environment=HOME=/var/lib/nas-dongbo STMONITORED=yes STNOUPGRADE=1 GOMEMLIMIT=130MiB GOGC=50
+ExecStart=/usr/bin/syncthing serve @ST_CO@ --home=/var/lib/nas-dongbo --gui-address=unix:///run/nas-dongbo/api.sock
+Restart=on-failure
+RestartSec=10
+SuccessExitStatus=3 4
+RestartForceExitStatus=3 4
+StateDirectory=nas-dongbo
+StateDirectoryMode=0700
+RuntimeDirectory=nas-dongbo
+RuntimeDirectoryMode=0700
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ReadWritePaths=@DATA@
+#KHOA#InaccessiblePaths=@DATA@/@LOCK@
+InaccessiblePaths=-@DATA@/.nas-thung-rac
+InaccessiblePaths=-/run/docker.sock -/run/podman -/run/containerd
+MemoryHigh=180M
+MemoryMax=220M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+UMask=0022
+Nice=10
+IOSchedulingClass=idle
+CPUWeight=30
+[Install]
+WantedBy=multi-user.target

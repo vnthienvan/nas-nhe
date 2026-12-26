@@ -1,0 +1,12 @@
+[Unit]
+Description=Lop trung gian de chia se qua NFS bang mot tai khoan duy nhat
+RequiresMountsFor=@DATA@
+Before=nfs-server.service
+[Service]
+Type=forking
+ExecStartPre=/bin/mkdir -p /run/nas-nfs
+ExecStart=/usr/bin/bindfs --force-user=@OWNER@ --force-group=@NHOM@ --chown-ignore --chgrp-ignore --chmod-ignore -o noforget,nosuid,nodev @DATA@/Chia-se /run/nas-nfs
+ExecStop=/bin/umount /run/nas-nfs
+MemoryMax=96M
+[Install]
+WantedBy=multi-user.target
